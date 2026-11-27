@@ -23,6 +23,8 @@
   <label>Bathroom <select id="bath"></select></label>
   <label>Ceiling <input id="ceil" type="number" step="0.05" min="2.4" max="3.2" value="2.70" style="width:60px" title="Z1–Z4 (provisional)"> m</label>
   <label>Finish <select id="finish"><option value="style">Green tiles + walnut + brass</option><option value="plain">Plain (layout only)</option></select></label>
+  <label>Preset <select id="preset"><option value="">—</option><option value="current">Bottle green + walnut (current)</option><option value="moss">Moss fluted + dark wood + terrazzo (ref.)</option></select></label>
+  <label>Green walls <select id="tilelayout"><option value="bath">Around the bath (current)</option><option value="vanity">Vanity + door walls, light bath walls (moss ref.)</option></select></label>
   <label>Wood <select id="wood"></select></label>
   <label>Floor <select id="floortile"></select></label>
   <label>Small tiles height <select id="tileheight"><option value="band">2 rows above the bath</option><option value="full">To the ceiling (bath walls)</option></select></label>
@@ -370,7 +372,7 @@ Object.entries(GREENS).filter(([, c]) => !c.square).forEach(([k, c]) => {
 let GREENKEY = "tile_bottle";
 // Bath side (front panel): plain satin panel instead of small tiles
 const BATHSIDES = { white: { name: "White", color: 0xf3f1ec }, black: { name: "Black", color: 0x1d1d1c },
-                    brown: { name: "Dark brown", color: 0x3a281d } };
+                    brown: { name: "Dark brown", color: 0x3a281d }, tiles: { name: "Small tiles (as the walls)" } };
 let BATHSIDE = "white";
 const bathSideMat = () => new THREE.MeshPhysicalMaterial({ color: lin(BATHSIDES[BATHSIDE].color), roughness: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.2 });
 // Wood species for cabinets, vanity, toilet wall, sliding door. Vertical grain, wavy irregular lines, arches, pores.
@@ -485,6 +487,47 @@ TEX.floor_planks = { u: 0.8, v: 1.6, t: canvasTex(512, 1024, (g, w, h) => {     
 MATP_EXTRA.floor_hexflower = { roughness: 0.25 }; MATP_EXTRA.floor_checker = { roughness: 0.3 };
 MATP_EXTRA.floor_terrazzo = { roughness: 0.5 };   MATP_EXTRA.floor_planks = { roughness: 0.55 };
 MATP_EXTRA.floor_emerald = { physical: true, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05, normal: "tileNsq", normalScale: 0.9 };
+/* ---- Moss reference (Instagram, 2026-11-27): fluted moss-green tiles, espresso wood, light terrazzo ---- */
+{ const keep = seed; seed = 2711;
+  GREENS.moss = { name: "Moss green, fluted 10×40 (ref.)", shades: ["#24361f", "#2a3d24", "#20311c", "#2f4428", "#273a21"],
+                  hi: "#3a5230", grout: "#1f281b", fluted: true, size: "10×40 fluted" };
+  WOODS.espresso = { name: "Espresso oak (moss ref.)", base: "#3b2b21", bandL: "98,76,58", bandD: "26,18,13", line: "20,14,10",
+                     lineL: "112,90,70", pore: "16,11,8", arches: 1, amp: 5 };
+  // 4 tiles × 2 rows of 10 × 40 cm, each with 8 rounded vertical ribs (~1.25 cm) → covers 0.40 × 0.80 m
+  const TW = 128, TH = 512, NR = 8;
+  TEX.tileNflute = { u:0.40, v:0.80, t: dataTex(512, 1024, (g) => {
+    g.fillStyle = "rgb(128,128,255)"; g.fillRect(0, 0, 512, 1024);
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) {
+      const x0 = i * TW + 2, y0 = r * TH + 2, tw = TW - 4, th = TH - 4, rib = tw / NR;
+      for (let x = 0; x < tw; x++) {
+        const a = (((x + 0.5) / rib) % 1 - 0.5) * Math.PI * 0.85, nx = Math.sin(a), nz = Math.cos(a);   // half-round rib
+        g.fillStyle = `rgb(${(128 + nx * 115) | 0},128,${(128 + nz * 127) | 0})`; g.fillRect(x0 + x, y0, 1, th);
+      }
+      g.fillStyle = "rgb(128,186,225)"; g.fillRect(x0, y0, tw, 3);            // soft bevel into the joints
+      g.fillStyle = "rgb(128,70,225)";  g.fillRect(x0, y0 + th - 3, tw, 3);
+    } }) };
+  const c = GREENS.moss;
+  TEX.tile_moss = { u:0.40, v:0.80, t: canvasTex(512, 1024, (g) => {
+    g.fillStyle = c.grout; g.fillRect(0, 0, 512, 1024);
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) {
+      const x0 = i * TW + 2, y0 = r * TH + 2, tw = TW - 4, th = TH - 4, rib = tw / NR;
+      glazeTile(g, c, x0, y0, tw, th);                                        // own shade + uneven glaze per tile
+      for (let j = 0; j < NR; j++) {                                          // darker grooves, light along each crest
+        const rx = x0 + j * rib, gr = g.createLinearGradient(rx, 0, rx + rib, 0), d = 0.18 + rnd() * 0.14;
+        gr.addColorStop(0, `rgba(0,0,0,${d})`); gr.addColorStop(0.5, `rgba(255,255,245,${0.04 + rnd() * 0.05})`);
+        gr.addColorStop(1, `rgba(0,0,0,${d * 0.8})`); g.fillStyle = gr; g.fillRect(rx, y0, rib, th);
+      }
+      for (let q = 0; q < 14; q++) {                                         // glaze runs pooling down the flutes
+        const rx = x0 + ((rnd() * NR) | 0) * rib + rib * 0.2, ry = y0 + rnd() * th, len = 30 + rnd() * 140;
+        const gr = g.createLinearGradient(0, ry, 0, ry + len);
+        gr.addColorStop(0, "rgba(10,20,8,0)"); gr.addColorStop(1, `rgba(10,20,8,${0.08 + rnd() * 0.1})`);
+        g.fillStyle = gr; g.fillRect(rx, ry, rib * 0.6, Math.min(len, y0 + th - ry));
+      }
+    } }) };
+  MATP_EXTRA.tile_moss = { physical:true, roughness:0.4, clearcoat:0.4, clearcoatRoughness:0.3, normal:"tileNflute", normalScale:1.3 };
+  TEX.wood_espresso = woodTex(WOODS.espresso); MATP_EXTRA.wood_espresso = { roughness: 0.55 };
+  seed = keep; }
+let GREENLAYOUT = "bath", HOLD = false;
 let FLOORKEY = "floor", TILEFULL = false, HEADTILES = true, STRIP = "big";
 // physical properties per finish
 const MATP = {
@@ -515,7 +558,7 @@ function panel(x1, y1, x2, y2, z0, z1, key, label) {
   if (label) { p.userData.label = label; pickables.push(p); }
 }
 // wall finish helpers
-const tileWall   = (x1, y1, x2, y2, z0, z1) => panel(x1, y1, x2, y2, z0, z1, GREENKEY, "small gloss tiles 7.5×30 — " + GREENS[GREENKEY.slice(5)].name);
+const tileWall   = (x1, y1, x2, y2, z0, z1) => panel(x1, y1, x2, y2, z0, z1, GREENKEY, "small tiles " + (GREENS[GREENKEY.slice(5)].size || "gloss 7.5×30") + " — " + GREENS[GREENKEY.slice(5)].name);
 const bigWall    = (x1, y1, x2, y2, z0, z1) => panel(x1, y1, x2, y2, z0, z1, BIGKEY, "large stone-look tiles 120×60 — " + BIGTILES[BIGKEY.slice(8)].name);
 const walnutWall = (x1, y1, x2, y2, z0, z1) => panel(x1, y1, x2, y2, z0, z1, WOODKEY, "wood wall panelling — " + WOODS[WOODKEY.slice(5)].name);
 // Bathroom finishes (owner, 2026-11-22, round 2):
@@ -524,24 +567,27 @@ const walnutWall = (x1, y1, x2, y2, z0, z1) => panel(x1, y1, x2, y2, z0, z1, WOO
 //  - walnut on the toilet wall, floor to ceiling
 //  - large beige stone tiles everywhere else (above the green band and on all other walls)
 function bathroomFinishes(WH) {
-  const o = 0.004, BAND = 1.20;
-  bigWall(3.85, 5.59 + o, 5.69, 5.59 + o, 0, BAND);               // bedroom wall: vanity + towel rail part
-  bigWall(3.85, 5.59 + o, 5.69, 5.59 + o, BAND, WH);
-  (HEADTILES ? tileWall : bigWall)(5.69, 5.59 + o, 6.49, 5.59 + o, 0, BAND);          // bath head end (comment #9): ends at the bath edge
-  (HEADTILES && TILEFULL ? tileWall : bigWall)(5.69, 5.59 + o, 6.49, 5.59 + o, BAND, WH);
-  const upper = TILEFULL ? tileWall : bigWall;                     // "Small tiles height": band or up to the ceiling
-  tileWall(6.49 - o, 5.59, 6.49 - o, 7.395, 0, BAND);             // outer wall behind the bath ("middle")
+  const o = 0.004, BAND = 1.20, V = GREENLAYOUT === "vanity";
+  // "Green walls → Vanity + door walls" (moss ref., 2026-11-27): small tiles floor to ceiling on the vanity wall and
+  // the door wall, all bath walls in the light big tiles. The panel list stays the same (Blender bake order).
+  const bath = f => V ? bigWall : f, vanity = V ? tileWall : bigWall;
+  vanity(3.85, 5.59 + o, 5.69, 5.59 + o, 0, BAND);                // bedroom wall: vanity + towel rail part
+  vanity(3.85, 5.59 + o, 5.69, 5.59 + o, BAND, WH);
+  bath(HEADTILES ? tileWall : bigWall)(5.69, 5.59 + o, 6.49, 5.59 + o, 0, BAND);          // bath head end (comment #9): ends at the bath edge
+  bath(HEADTILES && TILEFULL ? tileWall : bigWall)(5.69, 5.59 + o, 6.49, 5.59 + o, BAND, WH);
+  const upper = bath(TILEFULL ? tileWall : bigWall);               // "Small tiles height": band or up to the ceiling
+  bath(tileWall)(6.49 - o, 5.59, 6.49 - o, 7.395, 0, BAND);       // outer wall behind the bath ("middle")
   upper(6.49 - o, 5.59, 6.49 - o, 7.395, BAND, WH);
-  tileWall(5.69, 7.395 - o, 6.49, 7.395 - o, 0, BAND);            // bath end ("right")
+  bath(tileWall)(5.69, 7.395 - o, 6.49, 7.395 - o, 0, BAND);      // bath end ("right")
   upper(5.69, 7.395 - o, 6.49, 7.395 - o, BAND, WH);
-  (STRIP === "big" ? bigWall : tileWall)(5.42, 7.395 - o, 5.69, 7.395 - o, 0, BAND);  // strip by the wood wall (comment #10)
-  (STRIP === "full" ? tileWall : bigWall)(5.42, 7.395 - o, 5.69, 7.395 - o, BAND, WH);
+  bath(STRIP === "big" ? bigWall : tileWall)(5.42, 7.395 - o, 5.69, 7.395 - o, 0, BAND);  // strip by the wood wall (comment #10)
+  bath(STRIP === "full" ? tileWall : bigWall)(5.42, 7.395 - o, 5.69, 7.395 - o, BAND, WH);
   walnutWall(4.87, 7.395 - o, 5.42, 7.395 - o, 0, 1.20);          // toilet wall: wood up to the frame top; the cabinet above is wood too
   bigWall(3.85, 7.88 - o, 4.47, 7.88 - o, 0, WH);                 // corridor wall behind the laundry bay
-  bigWall(3.85 + o, 5.59, 3.85 + o, 6.18, 0, WH);                 // west wall, either side of the doorway
-  bigWall(3.85 + o, 7.08, 3.85 + o, 7.88, 0, WH);
+  vanity(3.85 + o, 5.59, 3.85 + o, 6.18, 0, WH);                  // west wall, either side of the doorway
+  vanity(3.85 + o, 7.08, 3.85 + o, 7.88, 0, WH);
   const DH = (P.heights||{}).doorway || 2.05;
-  if (WH > DH) bigWall(3.85 + o, 6.18, 3.85 + o, 7.08, DH, WH);  // above the doorway
+  if (WH > DH) vanity(3.85 + o, 6.18, 3.85 + o, 7.08, DH, WH);   // above the doorway
 }
 
 /* ================= OPENABLE THINGS (doors, cabinet doors, drawers) ================= */
@@ -658,6 +704,7 @@ let BAKE_ENV = 0.55;
 let BAKE_INTENSITY = 1.25 / Math.PI;         // three.js multiplies lightmaps by π
 
 function build() {
+  if (HOLD) return;                                                // a preset is changing several menus at once
   scene.remove(world); world = new THREE.Group(); scene.add(world); pickables.length = 0;
   const H = Math.max(2.3, parseFloat(document.getElementById("ceil").value) || 2.7);
   // Section cut (dollhouse view): a horizontal clipping plane removes EVERYTHING above the cut height
@@ -784,7 +831,7 @@ function addItem(it, WH) {
   switch (k) {
     case "bath": {
       if (S) {   // tiled apron, white tub inside
-        box(x,y,w,h,0,0.56,bathSideMat(),"bath, front panel — " + BATHSIDES[BATHSIDE].name.toLowerCase());
+        box(x,y,w,h,0,0.56,BATHSIDE === "tiles" ? tmat(GREENKEY,Math.max(w,h),0.56) : bathSideMat(),"bath, front panel — " + BATHSIDES[BATHSIDE].name.toLowerCase());
         box(x,y,w,h,0.56,0.58,WHT,label);
       } else box(x,y,w,h,0,0.58,WHT,label);
       box(x+0.08,y+0.08,w-0.16,h-0.16,0.581,0.585,0xdfe9ef,label);           // inner tub
@@ -991,12 +1038,29 @@ document.getElementById("lighting").onchange = e => {
   try { const v = localStorage.getItem("flat60-bathside"); if (v && BATHSIDES[v]) ss.value = v; } catch (e) {}
   BATHSIDE = ss.value;
   ss.onchange = () => { BATHSIDE = ss.value; try { localStorage.setItem("flat60-bathside", ss.value); } catch (e) {} build(); }; }
+{ const tl = document.getElementById("tilelayout");
+  const sync = () => { GREENLAYOUT = tl.value;
+    ["tileheight", "headtiles", "striptiles"].forEach(id => document.getElementById(id).disabled = GREENLAYOUT === "vanity"); };
+  try { const v = localStorage.getItem("flat60-tilelayout"); if (v) tl.value = v; } catch (e) {}
+  sync();
+  tl.onchange = () => { sync(); try { localStorage.setItem("flat60-tilelayout", tl.value); } catch (e) {} build(); }; }
 { const bs = document.getElementById("bigtile");
   Object.entries(BIGTILES).forEach(([k, c]) => { const o = document.createElement("option"); o.value = k; o.textContent = c.name; bs.appendChild(o); });
   try { const v = localStorage.getItem("flat60-bigtile"); if (v && BIGTILES[v]) bs.value = v; } catch (e) {}
   BIGKEY = "bigtile_" + bs.value;
   bs.onchange = () => { BIGKEY = "bigtile_" + bs.value; try { localStorage.setItem("flat60-bigtile", bs.value); } catch (e) {} build(); }; }
 
+// Presets set several menus at once; each menu can still be changed afterwards
+const PRESETS = {
+  current: { wood: "walnut", floortile: "floor", greentile: "bottle", bigtile: "lavender", bathside: "white", tilelayout: "bath" },
+  moss:    { wood: "espresso", floortile: "terrazzo", greentile: "moss", bigtile: "terrazzo", bathside: "tiles", tilelayout: "vanity" },
+};
+document.getElementById("preset").onchange = e => {
+  const pr = PRESETS[e.target.value]; if (!pr) return;
+  HOLD = true;
+  Object.entries(pr).forEach(([id, v]) => { const el = document.getElementById(id); el.value = v; el.onchange(); });
+  HOLD = false; build();
+};
 /* ---- click to open / close ---- */
 { const cv = renderer.domElement; let down = null;
   cv.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
