@@ -95,7 +95,7 @@ def new_mat(name, rgb, rough=0.5, metal=0.0):
 
 # ---------------------------------------------------------------- 1) real fixtures
 # Bathtub: rounded ceramic tub with a deep sloped basin + thin tiled front panel (replaces rim box, inner plate, apron box)
-rims = find(lambda l: l == "bath 180×80"); apron = find(lambda l: l == "bath, front panel tiled")
+rims = find(lambda l: l == "bath 180×80"); apron = find(lambda l: l.startswith("bath, front panel"))
 if rims and apron:
     rims.sort(key=lambda o: bbox(o)[0].z)
     rim, inner = rims[0], rims[1:]

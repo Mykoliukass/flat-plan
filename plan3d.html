@@ -29,6 +29,7 @@
   <label>Bath head wall <select id="headtiles"><option value="on">Small tiles (to the bath edge)</option><option value="off">Big tiles</option></select></label>
   <label>Strip by wood wall <select id="striptiles"><option value="big">Big tiles</option><option value="band">Small tiles, 2-row band</option><option value="full">Small tiles to the ceiling</option></select></label>
   <label>Small tiles <select id="greentile"></select></label>
+  <label>Bath side <select id="bathside"></select></label>
   <label>Big tiles <select id="bigtile"></select></label>
   <label>Lighting <select id="lighting"><option value="standard">Standard</option><option value="baked">Realistic — bathroom (Blender, prototype)</option></select></label>
   <label><input id="cut" type="checkbox"> Section cut at <input id="cuth" type="range" min="0.6" max="2.6" step="0.05" value="1.2" style="width:90px"> <span id="cutv">1.20</span> m <span id="cutnote" style="display:none;color:#b07d1e">(Realistic paused while cut)</span></label>
@@ -367,6 +368,11 @@ Object.entries(GREENS).filter(([, c]) => !c.square).forEach(([k, c]) => {
   MATP_EXTRA["tile_" + k] = { physical:true, roughness:0.18, clearcoat:1, clearcoatRoughness:0.04, normal:"tileN", normalScale:0.9 };
 });
 let GREENKEY = "tile_bottle";
+// Bath side (front panel): plain satin panel instead of small tiles
+const BATHSIDES = { white: { name: "White", color: 0xf3f1ec }, black: { name: "Black", color: 0x1d1d1c },
+                    brown: { name: "Dark brown", color: 0x3a281d } };
+let BATHSIDE = "white";
+const bathSideMat = () => new THREE.MeshPhysicalMaterial({ color: lin(BATHSIDES[BATHSIDE].color), roughness: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.2 });
 // Wood species for cabinets, vanity, toilet wall, sliding door. Vertical grain, wavy irregular lines, arches, pores.
 const WOODS = {
   walnut:  { name: "Walnut (current)",       base: "#4b3020", bandL: "122,84,52",  bandD: "30,17,9",   line: "22,12,6",   lineL: "150,104,66", pore: "18,10,5",  arches: 3, amp: 14 },
@@ -514,7 +520,7 @@ const bigWall    = (x1, y1, x2, y2, z0, z1) => panel(x1, y1, x2, y2, z0, z1, BIG
 const walnutWall = (x1, y1, x2, y2, z0, z1) => panel(x1, y1, x2, y2, z0, z1, WOODKEY, "wood wall panelling — " + WOODS[WOODKEY.slice(5)].name);
 // Bathroom finishes (owner, 2026-11-22, round 2):
 //  - green small tiles only as a band up to 2 rows above the bath rim (≈1.20 m): on the outer wall behind the bath,
-//    the bath-end wall, and the strip between the walnut toilet wall and the bath (bath front stays green too)
+//    the bath-end wall, and the strip between the walnut toilet wall and the bath (bath front: plain white / black / dark brown panel, "Bath side" menu)
 //  - walnut on the toilet wall, floor to ceiling
 //  - large beige stone tiles everywhere else (above the green band and on all other walls)
 function bathroomFinishes(WH) {
@@ -778,7 +784,7 @@ function addItem(it, WH) {
   switch (k) {
     case "bath": {
       if (S) {   // tiled apron, white tub inside
-        box(x,y,w,h,0,0.56,tmat(GREENKEY,Math.max(w,h),0.56),"bath, front panel tiled");
+        box(x,y,w,h,0,0.56,bathSideMat(),"bath, front panel — " + BATHSIDES[BATHSIDE].name.toLowerCase());
         box(x,y,w,h,0.56,0.58,WHT,label);
       } else box(x,y,w,h,0,0.58,WHT,label);
       box(x+0.08,y+0.08,w-0.16,h-0.16,0.581,0.585,0xdfe9ef,label);           // inner tub
@@ -980,6 +986,11 @@ document.getElementById("lighting").onchange = e => {
   try { const v = localStorage.getItem("flat60-green"); if (v && GREENS[v]) gs.value = v; } catch (e) {}
   GREENKEY = "tile_" + gs.value;
   gs.onchange = () => { GREENKEY = "tile_" + gs.value; try { localStorage.setItem("flat60-green", gs.value); } catch (e) {} build(); }; }
+{ const ss = document.getElementById("bathside");
+  Object.entries(BATHSIDES).forEach(([k, c]) => { const o = document.createElement("option"); o.value = k; o.textContent = c.name; ss.appendChild(o); });
+  try { const v = localStorage.getItem("flat60-bathside"); if (v && BATHSIDES[v]) ss.value = v; } catch (e) {}
+  BATHSIDE = ss.value;
+  ss.onchange = () => { BATHSIDE = ss.value; try { localStorage.setItem("flat60-bathside", ss.value); } catch (e) {} build(); }; }
 { const bs = document.getElementById("bigtile");
   Object.entries(BIGTILES).forEach(([k, c]) => { const o = document.createElement("option"); o.value = k; o.textContent = c.name; bs.appendChild(o); });
   try { const v = localStorage.getItem("flat60-bigtile"); if (v && BIGTILES[v]) bs.value = v; } catch (e) {}
