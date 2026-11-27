@@ -372,7 +372,7 @@ Object.entries(GREENS).filter(([, c]) => !c.square).forEach(([k, c]) => {
 let GREENKEY = "tile_bottle";
 // Bath side (front panel): plain satin panel instead of small tiles
 const BATHSIDES = { white: { name: "White", color: 0xf3f1ec }, black: { name: "Black", color: 0x1d1d1c },
-                    brown: { name: "Dark brown", color: 0x3a281d }, tiles: { name: "Small tiles (as the walls)" } };
+                    brown: { name: "Dark brown", color: 0x3a281d } };   // no small tiles on the bath side (owner, 2026-11-27)
 let BATHSIDE = "white";
 const bathSideMat = () => new THREE.MeshPhysicalMaterial({ color: lin(BATHSIDES[BATHSIDE].color), roughness: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.2 });
 // Wood species for cabinets, vanity, toilet wall, sliding door. Vertical grain, wavy irregular lines, arches, pores.
@@ -634,8 +634,13 @@ function cabinet(id, x, y, w, d, z0, z1, hinge, label, extras) {
   for (let z = z0 + 0.36; z < z1 - 0.15; z += 0.36) box(x + t, y + 0.015, w - 2 * t, d - 0.03, z, z + t, inside, null, {noEdges: true});
   if (extras) extras();
   const L = Math.PI / 180;
-  if (hinge === "right") hingedLeaf(id, x + w, y - 0.011, z0, z1, w, 0.02, -180 * L, -286 * L, wood, label, false);
-  else                   hingedLeaf(id, x,     y - 0.011, z0, z1, w, 0.02,    0 * L,  106 * L, wood, label, false);
+  // a wall right beside the hinge? then the door stops at 90° instead of swinging into it
+  const inWall = (px, py) => P.walls.some(([wx, wy, ww, wd]) => px > wx && px < wx + ww && py > wy && py < wy + wd);
+  const c = 0.016;                                                                   // clearance from the wall (tile face is 4 mm proud)
+  if (hinge === "right") { const bl = inWall(x + w + 0.03, y - 0.15), o = bl ? c : 0;
+    hingedLeaf(id, x + w - o, y - 0.011, z0, z1, w - o, 0.02, -180 * L, (bl ? -270 : -286) * L, wood, label, false); }
+  else { const bl = inWall(x - 0.03, y - 0.15), o = bl ? c : 0;
+    hingedLeaf(id, x + o, y - 0.011, z0, z1, w - o, 0.02, 0 * L, (bl ? 90 : 106) * L, wood, label, false); }
 }
 
 /* ================= BAKED LIGHTING (prototype, bathroom only) =================
@@ -647,7 +652,7 @@ function bakeCandidates() {                                          // same lis
   const out = [], bb = new THREE.Box3();
   world.updateMatrixWorld(true);
   world.traverse(o => {
-    if (!o.isMesh || !o.visible || o.userData.toggleId || o.userData.baked) return;
+    if (!o.isMesh || !o.visible || o.userData.toggleId || o.userData.baked || o.userData.noBake) return;
     const m = o.material;
     if (!m || m.transparent || m.isMeshBasicMaterial || (m.metalness === 1 && m.roughness < 0.1)) return;   // glass, emitters, mirror
     bb.setFromObject(o);
@@ -831,7 +836,7 @@ function addItem(it, WH) {
   switch (k) {
     case "bath": {
       if (S) {   // tiled apron, white tub inside
-        box(x,y,w,h,0,0.56,BATHSIDE === "tiles" ? tmat(GREENKEY,Math.max(w,h),0.56) : bathSideMat(),"bath, front panel — " + BATHSIDES[BATHSIDE].name.toLowerCase());
+        box(x,y,w,h,0,0.56,bathSideMat(),"bath, front panel — " + BATHSIDES[BATHSIDE].name.toLowerCase());
         box(x,y,w,h,0.56,0.58,WHT,label);
       } else box(x,y,w,h,0,0.58,WHT,label);
       box(x+0.08,y+0.08,w-0.16,h-0.16,0.581,0.585,0xdfe9ef,label);           // inner tub
@@ -855,9 +860,23 @@ function addItem(it, WH) {
         box(x-0.01,y0,0.02,0.015,z0,2.0,brass(),"brass glass profile");
       }
       break; }
-    case "wc":
+    case "wc": {
       box(x,y,w,h,0.30,0.42,WHT,label);
-      box(x,y,w,h-0.02,0.42,0.44,WHT,"WC seat (≈44 cm)"); break;
+      box(x,y,w,h-0.02,0.42,0.44,WHT,"WC seat (≈44 cm)");
+      // bowl opening under the lid (kept out of the bake so the Blender order stays the same)
+      const water = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40), mat(0xc4ced3, {roughness: 0.08}));
+      water.scale.set(0.12, 0.002, 0.16); water.position.set(x + w / 2, 0.4485, y + 0.21); water.userData.noBake = true; world.add(water);
+      // lid: hinged at the back, lifts up towards the wall
+      const hw = (w - 0.02) / 2, Ld = h - 0.08, sh = new THREE.Shape();
+      sh.moveTo(-hw, 0); sh.lineTo(-hw, Ld * 0.5); sh.bezierCurveTo(-hw, Ld * 0.92, -hw * 0.55, Ld, 0, Ld);
+      sh.bezierCurveTo(hw * 0.55, Ld, hw, Ld * 0.92, hw, Ld * 0.5); sh.lineTo(hw, 0); sh.closePath();
+      const lg = new THREE.ExtrudeGeometry(sh, {depth: 0.014, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 3, curveSegments: 24});
+      lg.rotateX(-Math.PI / 2);                                                       // lies flat, front towards the room
+      const lid = new THREE.Group(); lid.position.set(x + w / 2, 0.452, y + h - 0.08); world.add(lid);
+      lid.add(new THREE.Mesh(lg, mat(WHT)));
+      makeClickable(lid, "wc:lid", "WC lid");
+      registerMover("wc:lid", t => { lid.rotation.x = t * 93 * Math.PI / 180; });
+      break; }
     case "box":
       if (it.role==="frame") {
         box(x,y,w,h,it.z0??0,clip(it.z1??1.2),C.box,"WC frame in the shaft recess (slim 8 cm cistern), flush with the wall");
@@ -882,8 +901,8 @@ function addItem(it, WH) {
     case "washer": {
       const BLK = S ? new THREE.MeshPhysicalMaterial({color: lin(0x17181a), roughness: 0.35, clearcoat: 0.6, clearcoatRoughness: 0.15}) : 0x222326;
       box(x,y,w,h,0,0.85,BLK,"washing machine, black (60×60×85)");
-      door(x+w/2, y, 0.42);
-      if (it.stacked) { box(x,y,w,h,0.85,1.70,BLK,"heat-pump dryer, black (stacked)"); door(x+w/2, y, 1.27); }
+      door(x+w/2, y, 0.42, "wm:washer", "washing machine door");
+      if (it.stacked) { box(x,y,w,h,0.85,1.70,BLK,"heat-pump dryer, black (stacked)"); door(x+w/2, y, 1.27, "wm:dryer", "dryer door"); }
       break; }
     case "basin": {
       // Floor-standing vanity (owner, ref. photo): 2 rows x 2 handleless drawers, 12 cm stone top with integrated basin
@@ -950,9 +969,19 @@ function addItem(it, WH) {
       box(x,y,w,h,0,Math.min(2.05,WH),S ? tmat(WOODKEY,h,2.05) : C.door,"sliding door (runs along the hall side)"); break;
   }
 }
-function door(cx, y, cz) {   // round machine door on the front (north) face
+function door(cx, y, cz, id, label) {   // round machine door on the front (north) face, hinged on the left as you face it (east)
+  // the fixed disc stays (same place as before, Blender bake order) and now reads as the dark drum seal behind the door
   const g = new THREE.CylinderGeometry(0.2,0.2,0.02,40); g.rotateX(Math.PI/2);
-  const m = new THREE.Mesh(g, mat(0x3c4248, {roughness: 0.15, metalness: 0.3})); m.position.set(cx, cz, y-0.01); world.add(m);
+  const m = new THREE.Mesh(g, mat(0x141517, {roughness: 0.6})); m.position.set(cx, cz, y-0.01); world.add(m);
+  const R = 0.21, d = new THREE.Group(); d.position.set(cx + R, cz, y - 0.04); world.add(d);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(R - 0.025, 0.025, 16, 48), mat(0x2b2e33, {roughness: 0.25, metalness: 0.6}));
+  ring.position.x = -R; d.add(ring);
+  const gl = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.03, R - 0.03, 0.03, 40), mat(0x39434b, {roughness: 0.05, transparent: true, opacity: 0.5}));
+  gl.rotation.x = Math.PI / 2; gl.position.x = -R; d.add(gl);
+  const hd = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, 0.02), mat(0x8d9399, {roughness: 0.3, metalness: 0.8}));
+  hd.position.set(-2 * R + 0.02, 0, -0.02); d.add(hd);                              // handle on the free edge
+  makeClickable(d, id, label);
+  registerMover(id, t => { d.rotation.y = -t * 95 * Math.PI / 180; });
 }
 
 /* ---- views ---- */
@@ -1053,7 +1082,7 @@ document.getElementById("lighting").onchange = e => {
 // Presets set several menus at once; each menu can still be changed afterwards
 const PRESETS = {
   current: { wood: "walnut", floortile: "floor", greentile: "bottle", bigtile: "lavender", bathside: "white", tilelayout: "bath" },
-  moss:    { wood: "espresso", floortile: "terrazzo", greentile: "moss", bigtile: "terrazzo", bathside: "tiles", tilelayout: "vanity" },
+  moss:    { wood: "espresso", floortile: "terrazzo", greentile: "moss", bigtile: "terrazzo", bathside: "brown", tilelayout: "vanity" },
 };
 document.getElementById("preset").onchange = e => {
   const pr = PRESETS[e.target.value]; if (!pr) return;
