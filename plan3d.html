@@ -33,7 +33,7 @@
   <label>Small tiles <select id="greentile"></select></label>
   <label>Bath side <select id="bathside"></select></label>
   <label>Big tiles <select id="bigtile"></select></label>
-  <label>Lighting <select id="lighting"><option value="standard">Standard</option><option value="baked">Realistic — bathroom (Blender, prototype)</option></select></label>
+  <label>Lighting <select id="lighting"><option value="baked" selected>Realistic — bathroom (Blender)</option><option value="standard">Standard</option></select></label>
   <label><input id="cut" type="checkbox"> Section cut at <input id="cuth" type="range" min="0.6" max="2.6" step="0.05" value="1.2" style="width:90px"> <span id="cutv">1.20</span> m <span id="cutnote" style="display:none;color:#b07d1e">(Realistic paused while cut)</span></label>
   <span>View:</span>
   <button data-v="bath">Bathroom</button>
@@ -1120,6 +1120,12 @@ renderer.domElement.addEventListener("mousemove", e => {
 function resize(){ renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize();
 build(); view("bath");
+// Realistic lighting is the default look (owner, 2026-11-28): load the Blender bake after the first build;
+// if it can't load, quietly stay on Standard.
+if (document.getElementById("lighting").value === "baked") {
+  BAKE_ON = true;
+  loadBake().then(build).catch(() => { document.getElementById("lighting").value = "standard"; BAKE_ON = false; build(); });
+}
 { const f = new URLSearchParams(location.search).get("focus");          // link from comments.html
   if (f) { const [fx, fy, fz] = f.split(",").map(Number);
            if ([fx, fy, fz].every(Number.isFinite)) setTimeout(() => centerOn(new THREE.Vector3(fx, fz, fy)), 300); } }
