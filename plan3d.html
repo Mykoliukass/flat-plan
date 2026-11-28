@@ -37,6 +37,7 @@
   <label>Floor <select autocomplete="off" id="floortile"></select></label>
   <label>Small tiles height <select autocomplete="off" id="tileheight"><option value="band">2 rows above the bath</option><option value="full">To the ceiling (bath walls)</option></select></label>
   <label>Bath head wall <select autocomplete="off" id="headtiles"><option value="on">Small tiles (to the bath edge)</option><option value="off">Big tiles</option></select></label>
+  <label>Shower end wall <select autocomplete="off" id="endtiles"><option value="on">Small tiles</option><option value="off">Big tiles</option></select></label>
   <label>Strip by wood wall <select autocomplete="off" id="striptiles"><option value="big">Big tiles</option><option value="band">Small tiles, 2-row band</option><option value="full">Small tiles to the ceiling</option></select></label>
   <label>Tiles around the room <select autocomplete="off" id="lowband" title="Only with Green walls → Around the bath"><option value="off">Off</option><option value="on">Low band to 1.20 m (vanity + ~1 tile)</option></select></label>
   <label>Small tiles <select autocomplete="off" id="greentile"></select></label>
@@ -556,6 +557,7 @@ MATP_EXTRA.floor_emerald = { physical: true, roughness: 0.2, clearcoat: 1, clear
   TEX.wood_espresso = woodTex(WOODS.espresso); MATP_EXTRA.wood_espresso = { roughness: 0.55 };
   seed = keep; }
 let GREENLAYOUT = "bath", HOLD = false, LOWBAND = false;
+let ENDTILES = true;
 let FLOORKEY = "floor", TILEFULL = false, HEADTILES = true, STRIP = "big";
 // physical properties per finish
 const MATP = {
@@ -610,8 +612,8 @@ function bathroomFinishes(WH) {
   const upper = bath(TILEFULL ? tileWall : bigWall);               // "Small tiles height": band or up to the ceiling
   bath(tileWall)(6.49 - o, 5.59, 6.49 - o, 7.395, 0, BAND);       // outer wall behind the bath ("middle")
   upper(6.49 - o, 5.59, 6.49 - o, 7.395, BAND, WH);
-  bath(tileWall)(5.69, 7.395 - o, 6.49, 7.395 - o, 0, BAND);      // bath end ("right")
-  upper(5.69, 7.395 - o, 6.49, 7.395 - o, BAND, WH);
+  bath(ENDTILES || LB ? tileWall : bigWall)(5.69, 7.395 - o, 6.49, 7.395 - o, 0, BAND);      // bath end, shower side ("right")
+  (ENDTILES ? upper : bigWall)(5.69, 7.395 - o, 6.49, 7.395 - o, BAND, WH);           // "Shower end wall" menu (2026-11-28)
   bath(STRIP === "big" && !LB ? bigWall : tileWall)(5.42, 7.395 - o, 5.69, 7.395 - o, 0, BAND);  // strip by the wood wall (comment #10)
   bath(STRIP === "full" ? tileWall : bigWall)(5.42, 7.395 - o, 5.69, 7.395 - o, BAND, WH);
   walnutWall(4.87, 7.395 - o, 5.42, 7.395 - o, 0, 1.20);          // toilet wall: wood up to the frame top; the cabinet above is wood too
@@ -1103,13 +1105,17 @@ document.getElementById("lighting").onchange = e => {
   try { const v = localStorage.getItem("flat60-bathside"); if (v && BATHSIDES[v]) ss.value = v; } catch (e) {}
   BATHSIDE = ss.value;
   ss.onchange = () => { BATHSIDE = ss.value; try { localStorage.setItem("flat60-bathside", ss.value); } catch (e) {} build(); }; }
+{ const et = document.getElementById("endtiles");
+  try { const v = localStorage.getItem("flat60-endtiles"); if (v) et.value = v; } catch (e) {}
+  ENDTILES = et.value === "on";
+  et.onchange = () => { ENDTILES = et.value === "on"; try { localStorage.setItem("flat60-endtiles", et.value); } catch (e) {} build(); }; }
 { const lb = document.getElementById("lowband");
   try { const v = localStorage.getItem("flat60-lowband"); if (v) lb.value = v; } catch (e) {}
   LOWBAND = lb.value === "on";
   lb.onchange = () => { LOWBAND = lb.value === "on"; try { localStorage.setItem("flat60-lowband", lb.value); } catch (e) {} build(); }; }
 { const tl = document.getElementById("tilelayout");
   const sync = () => { GREENLAYOUT = tl.value;
-    ["tileheight", "headtiles", "striptiles", "lowband"].forEach(id => document.getElementById(id).disabled = GREENLAYOUT === "vanity"); };
+    ["tileheight", "headtiles", "endtiles", "striptiles", "lowband"].forEach(id => document.getElementById(id).disabled = GREENLAYOUT === "vanity"); };
   try { const v = localStorage.getItem("flat60-tilelayout"); if (v) tl.value = v; } catch (e) {}
   sync();
   tl.onchange = () => { sync(); try { localStorage.setItem("flat60-tilelayout", tl.value); } catch (e) {} build(); }; }
