@@ -607,9 +607,95 @@ const FLATFLOORS = {
         plank(bx * Wp, (by + 1) * Wp, Wp, N * Wp, false);
       }
     }) };
-    MATP_EXTRA["ff_" + k] = { roughness: 0.75, rot: Math.PI / 4 };   // matt lacquer: less sky sheen
+    MATP_EXTRA["ff_" + k] = { roughness: 0.75, rot: Math.PI / 4, tint: 0xc4c4c4 };   // matt lacquer: less sky sheen
   });
   seed = keep; }
+/* ---- Square parquet patterns (owner picks + photo ref, 2026-11-28). Textures are made on first use. ---- */
+const PQWOOD = {
+  l: FLATFLOORS.hlight, d: FLATFLOORS.hdark,
+  r: { base: [124, 60, 26], spread: 18, grain: "56,24,8", light: "182,104,52", warm: "160,80,32", knot: "44,20,6", flame: true },
+};
+// one board: polygon pts (px), grain angle ang; drawn on all 9 wrapped positions so the texture is seamless
+function pqBoard(g, c, pts, ang, PX) {
+  const t = (rnd() - 0.5) * 2 * c.spread, col = c.base.map(v => Math.max(0, Math.min(255, v + t + (rnd() - 0.5) * 8)) | 0);
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, R = Math.hypot(x1 - x0, y1 - y0) / 2 + 4, sd = seed;
+  for (const ox of [-PX, 0, PX]) for (const oy of [-PX, 0, PX]) {
+    if (x0 + ox > PX || y0 + oy > PX || x1 + ox < 0 || y1 + oy < 0) continue;
+    seed = sd; g.save();
+    g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x + ox, y + oy) : g.moveTo(x + ox, y + oy)); g.closePath(); g.clip();
+    g.fillStyle = `rgb(${col.join(",")})`; g.fillRect(x0 + ox - 2, y0 + oy - 2, x1 - x0 + 4, y1 - y0 + 4);
+    g.translate(cx + ox, cy + oy); g.rotate(ang);
+    const n = Math.max(10, Math.round(R / (c.flame ? 3 : 4)));
+    for (let i = 0; i < n; i++) {                                        // wavy grain along the board
+      const off = (rnd() * 2 - 1) * R, amp = (c.flame ? 3 : 1) + rnd() * (c.flame ? 9 : 4), ph = rnd() * 6.3, fq = (1 + rnd() * 2.5) * Math.PI / R;
+      const dark = rnd() < 0.72, a = dark ? 0.08 + rnd() * (c.flame ? 0.35 : 0.22) : 0.04 + rnd() * (c.flame ? 0.16 : 0.08);
+      g.strokeStyle = `rgba(${dark ? c.grain : (rnd() < 0.35 ? c.warm : c.light)},${a})`; g.lineWidth = 0.6 + rnd() * 2.4;
+      g.beginPath();
+      for (let q = -R; q <= R; q += 6) { const y = off + Math.sin(q * fq + ph) * amp; q === -R ? g.moveTo(q, y) : g.lineTo(q, y); }
+      g.stroke();
+    }
+    g.restore();
+    g.save(); g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x + ox, y + oy) : g.moveTo(x + ox, y + oy)); g.closePath();
+    g.strokeStyle = "rgba(28,18,10,0.4)"; g.lineWidth = 1.3; g.stroke(); g.restore();
+  }
+  seed = sd; for (let i = 0; i < 400; i++) rnd();
+}
+const rect4 = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+const PQPAT = {
+  // basket weave: squares of 3 planks 10 × 30 cm, alternating direction → 0.6 m repeat
+  basket: { size: 0.6, draw(g, c, PX) {
+    const C = PX / 2, P = C / 3;
+    for (let cy = 0; cy < 2; cy++) for (let cx = 0; cx < 2; cx++) for (let i = 0; i < 3; i++)
+      (cx + cy) % 2 ? pqBoard(g, c, rect4(cx * C + i * P, cy * C, P, C), Math.PI / 2, PX)
+                    : pqBoard(g, c, rect4(cx * C, cy * C + i * P, C, P), 0, PX);
+  } },
+  // Versailles panel ~1 m: mitred frame, checker of boards, diagonal lattice bands on top
+  versailles: { size: 1.0, draw(g, c, PX) {
+    const F = 80, I = PX - 2 * F, S = I / 4, B = 54;
+    for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) pqBoard(g, c, rect4(F + q * S, F + r * S, S, S), (r + q) % 2 ? Math.PI / 2 : 0, PX);
+    const band = (cx, cy, ang) => { const L = PX * 0.75, ux = Math.cos(ang), uy = Math.sin(ang), vx = -uy * B / 2, vy = ux * B / 2;
+      pqBoard(g, c, [[cx - ux * L + vx, cy - uy * L + vy], [cx + ux * L + vx, cy + uy * L + vy], [cx + ux * L - vx, cy + uy * L - vy], [cx - ux * L - vx, cy - uy * L - vy]], ang, PX); };
+    [-I / 2, 0, I / 2].forEach(k => band(PX / 2 + k / 2, PX / 2 - k / 2, Math.PI / 4));
+    [-I / 2, 0, I / 2].forEach(k => band(PX / 2 + k / 2, PX / 2 + k / 2, -Math.PI / 4));
+    pqBoard(g, c, [[0, 0], [PX, 0], [PX - F, F], [F, F]], 0, PX);                 // frame last (covers band ends)
+    pqBoard(g, c, [[PX, 0], [PX, PX], [PX - F, PX - F], [PX - F, F]], Math.PI / 2, PX);
+    pqBoard(g, c, [[PX, PX], [0, PX], [F, PX - F], [PX - F, PX - F]], 0, PX);
+    pqBoard(g, c, [[0, PX], [0, 0], [F, F], [F, PX - F]], Math.PI / 2, PX);
+  } },
+  // diamond panels (photo): ~70 cm squares of concentric mitred rings + centre block, laid at 45°
+  diamond: { size: 0.7, draw(g, c, PX) {
+    const R = [0, 96, 190, 284, 370];
+    for (let i = 0; i < R.length - 1; i++) { const a = R[i], b = R[i + 1], A = PX - a, Bq = PX - b;
+      pqBoard(g, c, [[a, a], [A, a], [Bq, b], [b, b]], 0, PX);
+      pqBoard(g, c, [[A, a], [A, A], [Bq, Bq], [Bq, b]], Math.PI / 2, PX);
+      pqBoard(g, c, [[A, A], [a, A], [b, Bq], [Bq, Bq]], 0, PX);
+      pqBoard(g, c, [[a, A], [a, a], [b, b], [b, Bq]], Math.PI / 2, PX); }
+    const m = R[R.length - 1], w = PX - 2 * m;
+    for (let i = 0; i < 3; i++) pqBoard(g, c, rect4(m, m + i * w / 3, w, w / 3), 0, PX);
+  } },
+};
+// menu entries: pattern + wood (+ 45° turn)
+const PQOPTS = {
+  basket_l:  { name: "Basket weave oak — natural, light", pat: "basket", wood: "l" },
+  basket_d:  { name: "Basket weave oak — smoked, dark", pat: "basket", wood: "d" },
+  dbasket_l: { name: "Diagonal basket weave oak — light", pat: "basket", wood: "l", rot: true },
+  dbasket_d: { name: "Diagonal basket weave oak — dark", pat: "basket", wood: "d", rot: true },
+  vers_l:    { name: "Versailles panels oak — natural, light", pat: "versailles", wood: "l" },
+  vers_d:    { name: "Versailles panels oak — smoked, dark", pat: "versailles", wood: "d" },
+  diamond_r: { name: "Diamond panels — rosewood (photo)", pat: "diamond", wood: "r", rot: true },
+};
+const PQCACHE = {};
+Object.entries(PQOPTS).forEach(([k, o]) => {
+  FLATFLOORS[k] = { name: o.name };
+  const ck = o.pat + "_" + o.wood, P = PQPAT[o.pat];
+  Object.defineProperty(TEX, "ff_" + k, { get() {
+    if (!PQCACHE[ck]) { const keep = seed; seed = 9001 + ck.length * 31 + ck.charCodeAt(0);
+      PQCACHE[ck] = { u: P.size, v: P.size, t: canvasTex(1024, 1024, (g) => P.draw(g, PQWOOD[o.wood], 1024)) }; seed = keep; }
+    return PQCACHE[ck]; } });
+  MATP_EXTRA["ff_" + k] = { roughness: 0.75, rot: o.rot ? Math.PI / 4 : 0, tint: 0xc4c4c4 };
+});
 let FLATFLOOR = "plain";
 let GREENLAYOUT = "bath", HOLD = false, LOWBAND = false;
 let ENDTILES = true;
@@ -625,6 +711,7 @@ function tmat(key, w, h) {
   const T = TEX[key], M = MATP[key] || {};
   const tile = tex => { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(w / T.u, h / T.v); if (M.rot) t.rotation = M.rot; return t; };
   const o = { map: tile(T.t), roughness: M.roughness ?? 0.8, metalness: 0 };
+  if (M.tint) o.color = lin(M.tint);                                   // darken a texture that the room light washes out
   if (M.normal) { o.normalMap = tile(TEX[M.normal].t); o.normalScale = new THREE.Vector2(M.normalScale, M.normalScale); }
   return M.physical ? new THREE.MeshPhysicalMaterial(Object.assign(o, { clearcoat: M.clearcoat, clearcoatRoughness: M.clearcoatRoughness }))
                     : new THREE.MeshStandardMaterial(o);
