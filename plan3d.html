@@ -22,9 +22,9 @@
   <h1>Flat 60 — 3D</h1>
   <label>Bathroom <select id="bath"></select></label>
   <label>Ceiling <input id="ceil" type="number" step="0.05" min="2.4" max="3.2" value="2.70" style="width:60px" title="Z1–Z4 (provisional)"> m</label>
-  <label>Finish <select id="finish"><option value="style">Green tiles + walnut + brass</option><option value="plain">Plain (layout only)</option></select></label>
-  <label>Preset <select id="preset"><option value="">—</option><option value="current">Bottle green + walnut (current)</option><option value="moss">Moss fluted + dark wood + terrazzo (ref.)</option></select></label>
-  <label>Green walls <select id="tilelayout"><option value="bath">Around the bath (current)</option><option value="vanity">Vanity + door walls, light bath walls (moss ref.)</option></select></label>
+  <label>Finish <select id="finish"><option value="style">Styled (tiles + wood + brass)</option><option value="plain">Plain (layout only)</option></select></label>
+  <label>Preset <select id="preset"><option value="">—</option><option value="moss">Moss fluted + dark wood + terrazzo (default)</option><option value="current">Bottle green + walnut (previous)</option></select></label>
+  <label>Green walls <select id="tilelayout"><option value="bath">Around the bath (previous)</option><option value="vanity">Vanity + door walls, light bath walls (moss)</option></select></label>
   <label>Wood <select id="wood"></select></label>
   <label>Floor <select id="floortile"></select></label>
   <label>Small tiles height <select id="tileheight"><option value="band">2 rows above the bath</option><option value="full">To the ceiling (bath walls)</option></select></label>
@@ -264,7 +264,7 @@ const TEX = {
 const MATP_EXTRA = {};
 // Big-tile colourways, chosen with colour-triangle theory (walnut H22 + green H153 are ~2 corners of a triad):
 const BIGTILES = {
-  lavender: { name: "Lavender-grey ✓ chosen", base: "#bdb7c3", light: "rgba(214,209,219,A)", dark: "rgba(160,150,170,A)", grout: "#d4cfd8" },
+  lavender: { name: "Lavender-grey (previous pick)", base: "#bdb7c3", light: "rgba(214,209,219,A)", dark: "rgba(160,150,170,A)", grout: "#d4cfd8" },
   clay:     { name: "Dusty clay (opposite of green)",     base: "#ccaea4", light: "rgba(220,198,190,A)", dark: "rgba(180,146,132,A)", grout: "#dcc9c1" },
   white:    { name: "Warm white (neutral)",               base: "#e6e2db", light: "rgba(246,244,240,A)", dark: "rgba(210,201,188,A)", grout: "#eeebe6" },
   terrazzo: { name: "Light-grey terrazzo (ref. #5, #6)", base: "#c9c6bf", light: "rgba(228,226,221,A)", dark: "rgba(120,116,110,A)", grout: "#d8d6d0", chips: true },
@@ -312,7 +312,7 @@ Object.entries(BIGTILES).forEach(([k, c]) => {
 let BIGKEY = "bigtile_lavender";
 // Small vertical tile colourways (comments #5–#7: lighter, muted, variegated greens)
 const GREENS = {
-  bottle: { name: "Bottle green (current)",      shades: ["#123f2b", "#164a33", "#1b5439", "#14432f"], hi: "#1e5a3e", grout: "#c9cfc6" },
+  bottle: { name: "Bottle green (previous)",      shades: ["#123f2b", "#164a33", "#1b5439", "#14432f"], hi: "#1e5a3e", grout: "#c9cfc6" },
   sage:   { name: "Sage green (ref. #5, #6)",     shades: ["#4c5e4c", "#55684f", "#475747", "#5e6f58", "#506250"], hi: "#66785f", grout: "#cfd2cb" },
   olive:  { name: "Olive / moss (ref. #7)",       shades: ["#3c4a21", "#455527", "#35421c", "#4f5f2b", "#414f25"], hi: "#5a6a32", grout: "#d6d3c4" },
   forest: { name: "Forest green, white grout (ref.)", shades: ["#1a432e", "#1f4c34", "#163c29", "#235239"], hi: "#285a3e", grout: "#e9e9e4" },
@@ -377,7 +377,7 @@ let BATHSIDE = "white";
 const bathSideMat = () => new THREE.MeshPhysicalMaterial({ color: lin(BATHSIDES[BATHSIDE].color), roughness: 0.32, clearcoat: 0.35, clearcoatRoughness: 0.2 });
 // Wood species for cabinets, vanity, toilet wall, sliding door. Vertical grain, wavy irregular lines, arches, pores.
 const WOODS = {
-  walnut:  { name: "Walnut (current)",       base: "#4b3020", bandL: "122,84,52",  bandD: "30,17,9",   line: "22,12,6",   lineL: "150,104,66", pore: "18,10,5",  arches: 3, amp: 14 },
+  walnut:  { name: "Walnut (previous)",       base: "#4b3020", bandL: "122,84,52",  bandD: "30,17,9",   line: "22,12,6",   lineL: "150,104,66", pore: "18,10,5",  arches: 3, amp: 14 },
   oak:     { name: "Natural oak",             base: "#b48a5a", bandL: "214,178,128", bandD: "140,100,60", line: "112,78,44", lineL: "226,196,150", pore: "96,66,38", arches: 4, amp: 10 },
   smoked:  { name: "Smoked oak",              base: "#6e5440", bandL: "150,118,90", bandD: "62,46,34",  line: "48,34,24",  lineL: "170,138,108", pore: "40,28,20", arches: 4, amp: 10 },
   teak:    { name: "Warm teak (ref. #5, #6)", base: "#7a4a2a", bandL: "168,110,66", bandD: "70,40,22",  line: "58,32,16",  lineL: "184,128,82",  pore: "50,28,14", arches: 2, amp: 7 },
@@ -433,7 +433,7 @@ Object.entries(WOODS).forEach(([k, c]) => { TEX["wood_" + k] = woodTex(c); MATP_
 let WOODKEY = "wood_walnut";
 // Bathroom floor options
 const FLOORS = {
-  floor:     "Cream 60×60 (current)",
+  floor:     "Cream 60×60 (previous)",
   hexflower: "White hex mosaic, oxblood flowers (ref.)",
   checker:   "Black & white checker (Deco)",
   terrazzo:  "Light-grey terrazzo 120×60",
@@ -1090,6 +1090,12 @@ document.getElementById("preset").onchange = e => {
   Object.entries(pr).forEach(([id, v]) => { const el = document.getElementById(id); el.value = v; el.onchange(); });
   HOLD = false; build();
 };
+// Default look (owner, 2026-11-28): the moss preset, unless this browser already has its own menu choices saved
+{ let saved = false;
+  try { saved = ["wood", "floor", "green", "bigtile", "bathside", "tilelayout"].some(k => localStorage.getItem("flat60-" + k)); } catch (e) {}
+  const ps = document.getElementById("preset");
+  if (!saved) { HOLD = true; Object.entries(PRESETS.moss).forEach(([id, v]) => { const el = document.getElementById(id); el.value = v; el.onchange(); }); HOLD = false; }
+  ps.value = saved ? "" : "moss"; }
 /* ---- click to open / close ---- */
 { const cv = renderer.domElement; let down = null;
   cv.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
