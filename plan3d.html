@@ -53,7 +53,7 @@
     <button id="reset" title="Forget the menu choices saved in this browser and start again from the default look">↺ Reset to default</button>
   </div>
   <div class="grp"><span class="cap">Lighting</span>
-    <select autocomplete="off" id="lighting"><option value="baked" selected>Realistic — bathroom (Blender)</option><option value="standard">Standard</option></select>
+    <select autocomplete="off" id="lighting"><option value="baked" selected>Realistic (Blender)</option><option value="standard">Standard</option></select>
   </div>
   <div class="grp"><span class="cap">Section cut</span>
     <label class="inline"><input autocomplete="off" id="cut" type="checkbox"> Cut at <span id="cutv">1.20</span> m</label>
@@ -821,11 +821,18 @@ function cabinet(id, x, y, w, d, z0, z1, hinge, label, extras) {
     hingedLeaf(id, x + o, y - 0.011, z0, z1, w - o, 0.02, 0 * L, (bl ? 90 : 106) * L, wood, label, false); }
 }
 
-/* ================= BAKED LIGHTING (prototype, bathroom only) =================
-   Static bathroom surfaces are exported, Blender bakes how light bounces around (irradiance only, no colour),
-   and the result comes back as a second UV set + an HDR "lightmap". Colours/textures stay live, so the
-   Wood / tile menus still work. Must be re-baked after any layout change. */
-const BAKE_BOX = { x0: 3.70, x1: 6.60, y0: 5.40, y1: 7.95 };        // plan metres
+/* ================= BAKED LIGHTING (Blender, whole flat) =================
+   Static surfaces of the whole flat are exported (?export-bake → bake/receive_export.py), Blender bakes how light
+   bounces around (irradiance only, no colour: daylight through the windows + bathroom downlights) and the result
+   comes back as a second UV set + a lightmap. Colours/textures stay live, so every finish and floor menu still works.
+   Lightmap = bake/lightmap.jpg holding (E / emax)^(1/2.2); emax is in bake/lightmap.json. One 360° reflection probe
+   per room. Must be re-baked after any layout change (see bake/bake_flat.py). */
+const BAKE_BOX = { x0: -0.6, x1: 7.1, y0: -2.0, y1: 8.2 };          // plan metres: the flat + balcony
+const ROOMBOX = {                                                    // which reflection probe a mesh uses
+  bath: { x0: 3.85, x1: 6.49, y0: 5.52, y1: 7.90 },
+  bed:  { x0: 3.85, x1: 7.00, y0: -0.6, y1: 5.52 },
+};
+const roomOf = (x, z) => { for (const [k, b] of Object.entries(ROOMBOX)) if (x > b.x0 && x < b.x1 && z > b.y0 && z < b.y1) return k; return "living"; };
 function bakeCandidates() {                                          // same list for export and for applying the bake
   const out = [], bb = new THREE.Box3();
   world.updateMatrixWorld(true);
@@ -839,29 +846,32 @@ function bakeCandidates() {                                          // same lis
   });
   return out;
 }
-let BAKED = null, BAKE_ON = false, CUT_ON = false;                                   // { byKey: {name: {geometry, material}}, lightmap, probe }
+let BAKED = null, BAKE_ON = false, CUT_ON = false;                  // { byKey: {name: {geometry, material}}, lightmap, probes }
 function loadBake() {
   if (BAKED) return Promise.resolve(BAKED);
-  const v = "?v=" + Date.now(), hdr = url => new Promise((res, rej) => new THREE.RGBELoader().setDataType(THREE.HalfFloatType).load(url + v, res, undefined, rej));
-  return Promise.all([
-    new Promise((res, rej) => new THREE.GLTFLoader().load("bake/bathroom_baked.glb" + v, res, undefined, rej)),
-    hdr("bake/lightmap.hdr"), hdr("bake/probe.hdr"),
-  ]).then(([gltf, lm, probeEq]) => {
-    lm.flipY = false; lm.encoding = THREE.LinearEncoding;
-    probeEq.mapping = THREE.EquirectangularReflectionMapping;
-    const pm = new THREE.PMREMGenerator(renderer); const probe = pm.fromEquirectangular(probeEq).texture; pm.dispose();
+  const v = "?v=" + BAKE_VER, hdr = url => new Promise((res, rej) => new THREE.RGBELoader().setDataType(THREE.HalfFloatType).load(url + v, res, undefined, rej));
+  const pmrem = eq => { eq.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer); const t = pm.fromEquirectangular(eq).texture; pm.dispose(); return t; };
+  return fetch("bake/lightmap.json" + v).then(r => { if (!r.ok) throw new Error("no lightmap.json"); return r.json(); }).then(info => Promise.all([
+    new Promise((res, rej) => new THREE.GLTFLoader().load("bake/flat_baked.glb" + v, res, undefined, rej)),
+    new Promise((res, rej) => new THREE.TextureLoader().load("bake/lightmap.jpg" + v, res, undefined, rej)),
+    hdr("bake/probe_bath.hdr"), hdr("bake/probe_living.hdr"), hdr("bake/probe_bed.hdr"),
+  ]).then(([gltf, lm, pb, pl, pd]) => {
+    lm.flipY = false; lm.encoding = THREE.sRGBEncoding; lm.needsUpdate = true;   // stored gamma-encoded → linear in the shader
+    BAKE_INTENSITY = info.emax * 1.25 / Math.PI * (info.gain || 1);
     const byKey = {};
     gltf.scene.traverse(o => { if (o.isMesh && o.material) byKey[o.material.name] = { geometry: o.geometry, material: o.material }; });
-    return (BAKED = { byKey, lightmap: lm, probe });
-  });
+    return (BAKED = { byKey, lightmap: lm, probes: { bath: pmrem(pb), living: pmrem(pl), bed: pmrem(pd) } });
+  }));
 }
-// Baked mode: every static bathroom surface is swapped for Blender's version (real tub/WC/basin shapes, bevelled
-// edges) lit by the lightmap and reflecting the 360° probe of the actual room. Props (x_* materials) are added.
+// Baked mode: every static surface is swapped for Blender's version (real tub/WC/basin shapes, bevelled edges) lit by
+// the lightmap and reflecting the 360° probe of its own room. Props (x_* materials) are added.
 function applyBake() {
   if (!BAKE_ON || CUT_ON || !BAKED || !S) return;          // realistic meshes are paused while the section cut is on
+  const box = new THREE.Box3(), ctr = new THREE.Vector3();
   const add = (g, m, label) => {
+    if (!g.boundingBox) g.computeBoundingBox(); g.boundingBox.getCenter(ctr);
     m.lightMap = BAKED.lightmap; m.lightMapIntensity = BAKE_INTENSITY;
-    m.envMap = BAKED.probe; m.envMapIntensity = BAKE_ENV;
+    m.envMap = BAKED.probes[roomOf(ctr.x, ctr.z)]; m.envMapIntensity = BAKE_ENV;
     const mesh = new THREE.Mesh(g, m); mesh.userData.baked = true;
     if (label) { mesh.userData.label = label; pickables.push(mesh); }
     world.add(mesh);
@@ -874,17 +884,47 @@ function applyBake() {
   Object.entries(BAKED.byKey).forEach(([name, e]) => {                // props made in Blender
     if (name.startsWith("x_") && e.geometry.attributes.uv2) add(e.geometry, e.material.clone(), name.slice(2).replace(/_/g, " "));
   });
-  world.traverse(o => {                                              // mirror, glass, moving parts reflect the real room too
+  world.traverse(o => {                                              // mirror, glass, moving parts reflect their room too
     if (!o.isMesh || o.userData.baked || !o.material || o.material.isMeshBasicMaterial) return;
-    const c = o.getWorldPosition(new THREE.Vector3());
-    if (c.x > BAKE_BOX.x0 && c.x < BAKE_BOX.x1 && c.z > BAKE_BOX.y0 && c.z < BAKE_BOX.y1) {
-      o.material = o.material.clone(); o.material.envMap = BAKED.probe;
+    box.setFromObject(o); box.getCenter(ctr);
+    if (ctr.x > BAKE_BOX.x0 && ctr.x < BAKE_BOX.x1 && ctr.z > BAKE_BOX.y0 && ctr.z < BAKE_BOX.y1) {
+      o.material = o.material.clone(); o.material.envMap = BAKED.probes[roomOf(ctr.x, ctr.z)];
       if (o.material.metalness === 1 && o.material.roughness < 0.1) o.material.envMapIntensity = 1.0;   // mirror
     }
   });
 }
 let BAKE_ENV = 0.55;
-let BAKE_INTENSITY = 1.25 / Math.PI;         // three.js multiplies lightmaps by π
+let BAKE_INTENSITY = 1.25 / Math.PI;         // set from lightmap.json (three.js multiplies lightmaps by π)
+const BAKE_VER = "2026-11-28b";               // bump after each re-bake so browsers fetch the new files
+
+/* ---- export for Blender: open plan3d.html?export-bake locally with `python3 bake/receive_export.py` running ----
+   Exports every bake candidate in world coordinates as b0..bN (same order applyBake uses), plain colours only
+   (average of the texture, enough for light bounce), node extras {label, plane}. */
+function exportBake() {
+  const say = t => { let d = document.getElementById("bakemsg"); if (!d) { d = document.createElement("div"); d.id = "bakemsg";
+    d.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;background:#1d1d1b;color:#fff;padding:12px 16px;border-radius:8px;font:14px system-ui";
+    document.body.appendChild(d); } d.textContent = t; };
+  const avg = tex => { try { const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d");
+    g.drawImage(tex.image, 0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; return new THREE.Color(d[0] / 255, d[1] / 255, d[2] / 255).convertSRGBToLinear(); }
+    catch (e) { return new THREE.Color(0.7, 0.7, 0.7); } };
+  say("Exporting the flat for Blender…");
+  const scene = new THREE.Scene();
+  bakeCandidates().forEach((o, i) => {
+    const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+    const src = o.material, col = src.map ? avg(src.map).multiply(src.color || new THREE.Color(1, 1, 1)) : (src.color ? src.color.clone() : new THREE.Color(0.7, 0.7, 0.7));
+    const m = new THREE.MeshStandardMaterial({ color: col, roughness: src.roughness ?? 0.8, metalness: src.metalness ?? 0 }); m.name = "b" + i;
+    const mesh = new THREE.Mesh(g, m); mesh.name = "b" + i;
+    mesh.userData = { label: o.userData.label || "", plane: o.geometry.type === "PlaneGeometry" };
+    scene.add(mesh);
+  });
+  const go = () => new THREE.GLTFExporter().parse(scene, glb => {
+    fetch("http://127.0.0.1:8766/flat_src.glb", { method: "POST", body: glb })
+      .then(r => r.ok ? say(`Exported ${scene.children.length} surfaces → bake/src/flat_src.glb`) : say("Receiver answered " + r.status))
+      .catch(() => say("Couldn't reach the receiver. Run: python3 bake/receive_export.py"));
+  }, { binary: true });
+  if (THREE.GLTFExporter) go();
+  else { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"; sc.onload = go; document.head.appendChild(sc); }
+}
 
 function build() {
   if (HOLD) return;                                                // a preset is changing several menus at once
@@ -1319,6 +1359,7 @@ renderer.domElement.addEventListener("mousemove", e => {
 function resize(){ renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize();
 build(); view("bath");
+if (location.search.includes("export-bake")) { document.getElementById("lighting").value = "standard"; setTimeout(exportBake, 500); }
 // Realistic lighting is the default look (owner, 2026-11-28): load the Blender bake after the first build;
 // if it can't load, quietly stay on Standard.
 if (document.getElementById("lighting").value === "baked") {

@@ -1,22 +1,28 @@
-"""Make the bathroom in the web 3D view more realistic with Blender (prototype, v2).
+"""Realistic lighting for the web 3D view of the whole flat, baked in Blender (v3, 2026-11-28).
 
-Run:  blender -b --factory-startup -P bake/bake_bathroom.py -- <in.glb> <out_dir> [lightmap_size] [samples]
-In:   bathroom_src.glb exported from plan3d.html: meshes with materials b0..bN (world coords), node extras {label, plane}.
-Out:  <out_dir>/bathroom_baked.glb  meshes with a 2nd UV set (lightmap). Replaced objects keep the material name
+Export: python3 bake/receive_export.py  +  open plan3d.html?export-bake on a local server  → bake/src/flat_src.glb
+Run:    /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P bake/bake_flat.py -- \
+            bake/src/flat_src.glb bake [lightmap_size=4096] [samples=512] [sky_strength=2.0]
+In:   flat_src.glb exported from plan3d.html: meshes with materials b0..bN (world coords), node extras {label, plane}.
+Out:  <out_dir>/flat_baked.glb     meshes with a 2nd UV set (lightmap). Replaced objects keep the material name
                                    of what they replace (so the web re-uses its live textures); props use x_* materials.
-      <out_dir>/lightmap.hdr        baked light (irradiance only)
-      <out_dir>/probe.hdr           360° reflection probe rendered from the middle of the bathroom
+      <out_dir>/lightmap.jpg       baked light (irradiance only) stored as (E / emax)^(1/2.2), 8-bit
+      <out_dir>/lightmap.json      {"emax": ...} to decode it
+      <out_dir>/probe_{bath,living,bed}.hdr   360° reflection probes from the middle of each room
 Steps: 1) real fixture shapes (bath, wall-hung WC, basin carved into the stone top)  2) soft bevelled edges
-       3) props (towels, bottles, vase)  4) lights + lightmap bake  5) reflection probe.
+       3) props (towels, bottles, vase)  4) ceiling, daylight (sky through the windows) + bathroom lights, lightmap bake
+       5) reflection probes.
 Coordinates: Blender (x, y, z) = three.js (x, -z, y) = plan (x, -plan_y, height).
 """
-import sys, time, math, bpy, bmesh
+import sys, time, math, json, bpy, bmesh
+import numpy as np
 from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 SRC, OUT = argv[0], argv[1]
-SIZE = int(argv[2]) if len(argv) > 2 else 2048
-SAMPLES = int(argv[3]) if len(argv) > 3 else 384
+SIZE = int(argv[2]) if len(argv) > 2 else 4096
+SAMPLES = int(argv[3]) if len(argv) > 3 else 512
+SKY = float(argv[4]) if len(argv) > 4 else 2.0
 CEIL = 2.70
 t0 = time.time()
 log = lambda *a: print("[bake]", *a, f"({time.time() - t0:.1f}s)")
@@ -180,9 +186,15 @@ log("props added")
 
 # ---------------------------------------------------------------- 4) lights, ceiling, lightmap bake
 def b(x, plan_y, z): return (x, -plan_y, z)
-bpy.ops.mesh.primitive_plane_add(size=1, location=b(5.17, 6.74, CEIL))
-ceil = bpy.context.active_object; ceil.scale = (2.8, 2.5, 1)
+bpy.ops.mesh.primitive_plane_add(size=1, location=b(3.28, 3.79, CEIL))      # ceiling over the whole flat
+ceil = bpy.context.active_object; ceil.scale = (7.5, 8.7, 1)
 ceil.data.materials.append(new_mat("ceiling", (0.85, 0.84, 0.82), 0.9))
+bpy.ops.mesh.primitive_plane_add(size=1, location=b(2.875, 8.0, 1.06))       # entrance door (closed): no light from the stairs
+door = bpy.context.active_object; door.scale = (1.05, 2.12, 1); door.rotation_euler = (math.pi / 2, 0, 0)
+door.data.materials.append(new_mat("entrance_door", (0.35, 0.27, 0.20), 0.6))
+bpy.ops.mesh.primitive_plane_add(size=1, location=b(3.28, -2.6, CEIL + 0.3))  # balcony above (neighbour's slab) shades a bit
+over = bpy.context.active_object; over.scale = (7.6, 1.6, 1)
+over.data.materials.append(new_mat("slab_above", (0.6, 0.6, 0.6), 0.9))
 for (lx, ly) in [(4.32, 6.25), (5.15, 6.95), (6.09, 6.40)]:
     ld = bpy.data.lights.new("downlight", type="SPOT"); ld.energy = 55; ld.color = (1.0, 0.80, 0.60)
     ld.spot_size = 2.0; ld.spot_blend = 0.55; ld.shadow_soft_size = 0.03
@@ -192,15 +204,16 @@ la.shape = "RECTANGLE"; la.size = 0.82; la.size_y = 0.02
 lo_ = bpy.data.objects.new("vanity_led", la); lo_.location = b(4.32, 6.005, 0.015); lo_.rotation_euler = (math.pi, 0, 0)
 col.objects.link(lo_)
 world = bpy.data.worlds.new("world"); world.use_nodes = True
-world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.025, 0.025, 0.025, 1)
+world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.62, 0.72, 0.88, 1)    # overcast-ish sky
+world.node_tree.nodes["Background"].inputs["Strength"].default_value = SKY
 bpy.context.scene.world = world
 
-parts = [o for o in bpy.context.scene.objects if o.type == "MESH" and o is not ceil]
+parts = [o for o in bpy.context.scene.objects if o.type == "MESH" and o not in (ceil, door, over)]
 bpy.ops.object.select_all(action="DESELECT")
 for o in parts: o.select_set(True)
 bpy.context.view_layer.objects.active = parts[0]
 bpy.ops.object.join()
-obj = bpy.context.view_layer.objects.active; obj.name = "bathroom"
+obj = bpy.context.view_layer.objects.active; obj.name = "flat"
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 me = obj.data
 base_uv = me.uv_layers[0].name
@@ -228,7 +241,7 @@ for mat in me.materials:
 sc = bpy.context.scene; sc.render.engine = "CYCLES"
 try:
     prefs = bpy.context.preferences.addons["cycles"].preferences
-    for kind in ("OPTIX", "CUDA"):
+    for kind in ("METAL", "OPTIX", "CUDA"):              # METAL = Apple chips
         try:
             prefs.compute_device_type = kind; prefs.get_devices()
             if any(d.type == kind for d in prefs.devices):
@@ -240,29 +253,41 @@ sc.cycles.samples = SAMPLES
 sc.render.bake.use_pass_direct = True; sc.render.bake.use_pass_indirect = True; sc.render.bake.use_pass_color = False
 sc.render.bake.margin = 6
 bpy.ops.object.bake(type="DIFFUSE")
-img.filepath_raw = OUT + "/lightmap.hdr"; img.file_format = "HDR"; img.save()
 log(f"lightmap baked ({SIZE}px, {SAMPLES} samples)")
+# store as 8-bit JPEG: (E / emax)^(1/2.2); emax = 99.5th percentile, so only the brightest spots by the windows clip
+px = np.empty(SIZE * SIZE * 4, dtype=np.float32); img.pixels.foreach_get(px)
+rgb = px.reshape(-1, 4)[:, :3]; lum = rgb.max(axis=1); valid = lum > 1e-6
+emax = float(np.percentile(lum[valid], 99.5)) if valid.any() else 1.0
+out8 = np.ones((SIZE * SIZE, 4), dtype=np.float32); out8[:, :3] = np.clip(rgb / emax, 0, 1) ** (1 / 2.2)
+jimg = bpy.data.images.new("lightmap8", SIZE, SIZE, alpha=False, float_buffer=False)
+jimg.colorspace_settings.name = "Non-Color"; jimg.pixels.foreach_set(out8.ravel())
+jimg.filepath_raw = OUT + "/lightmap.jpg"; jimg.file_format = "JPEG"
+try: jimg.save(quality=90)
+except TypeError: jimg.save()
+with open(OUT + "/lightmap.json", "w") as f: json.dump({"emax": emax, "size": SIZE, "samples": SAMPLES, "sky": SKY}, f)
+log(f"lightmap.jpg saved (emax {emax:.4f})")
 
 # ---------------------------------------------------------------- 5) 360° reflection probe from the middle of the room
 cam_data = bpy.data.cameras.new("probe"); cam_data.type = "PANO"
 try: cam_data.panorama_type = "EQUIRECTANGULAR"
 except Exception: cam_data.cycles.panorama_type = "EQUIRECTANGULAR"
 cam = bpy.data.objects.new("probe", cam_data); col.objects.link(cam)
-cam.location = b(5.10, 6.70, 1.35)
 cam.rotation_euler = (math.pi / 2, 0, -math.pi / 2)      # image centre = +X, like three.js equirect maps
 sc.camera = cam
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 1536, 768, 100
 sc.cycles.samples = 160; sc.cycles.use_denoising = True
 sc.render.image_settings.file_format = "HDR"
-sc.render.filepath = OUT + "/probe.hdr"
-bpy.ops.render.render(write_still=True)
-log("reflection probe rendered")
+for name, (px_, py_) in {"bath": (5.10, 6.70), "living": (1.90, 3.20), "bed": (5.17, 2.70)}.items():
+    cam.location = b(px_, py_, 1.35)
+    sc.render.filepath = OUT + f"/probe_{name}.hdr"
+    bpy.ops.render.render(write_still=True)
+    log(f"reflection probe {name} rendered")
 
 # ---------------------------------------------------------------- export
 for mat in me.materials:
     nt = mat.node_tree
     for n in [n for n in nt.nodes if n.type in ("TEX_IMAGE", "UVMAP")]: nt.nodes.remove(n)
 bpy.ops.object.select_all(action="DESELECT"); obj.select_set(True)
-bpy.ops.export_scene.gltf(filepath=OUT + "/bathroom_baked.glb", export_format="GLB", use_selection=True,
+bpy.ops.export_scene.gltf(filepath=OUT + "/flat_baked.glb", export_format="GLB", use_selection=True,
                           export_texcoords=True, export_normals=True, export_materials="EXPORT", export_apply=True)
 log("done")
