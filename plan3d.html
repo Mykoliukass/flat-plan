@@ -54,7 +54,7 @@
   </div>
   <div class="grp"><span class="cap">Furniture &amp; kitchen</span>
     <label class="inline"><input autocomplete="off" id="fbed" type="checkbox" checked> Bed + night stands</label>
-    <label class="inline"><input autocomplete="off" id="fsofa" type="checkbox" checked> Sofa (green velvet)</label>
+    <label class="inline"><input autocomplete="off" id="fsofa" type="checkbox" checked> Sofa + coffee table</label>
     <select autocomplete="off" id="kitchen" title="Kitchen layout (no colours yet)">
       <option value="none">Kitchen: none</option>
       <option value="A">Kitchen A — L-shape, sink at the water point</option>
@@ -898,8 +898,10 @@ function applyBake() {
     if (!o.isMesh || o.userData.baked || !o.material || o.material.isMeshBasicMaterial) return;
     box.setFromObject(o); box.getCenter(ctr);
     if (ctr.x > BAKE_BOX.x0 && ctr.x < BAKE_BOX.x1 && ctr.z > BAKE_BOX.y0 && ctr.z < BAKE_BOX.y1) {
-      o.material = o.material.clone(); o.material.envMap = BAKED.probes[roomOf(ctr.x, ctr.z)];
-      if (o.material.metalness === 1 && o.material.roughness < 0.1) o.material.envMapIntensity = 1.0;   // mirror
+      const probe = BAKED.probes[roomOf(ctr.x, ctr.z)];
+      const fix = m => { const c = m.clone(); c.envMap = probe;
+        if (c.metalness === 1 && c.roughness < 0.1) c.envMapIntensity = 1.0; return c; };   // mirror
+      o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);       // e.g. glass top: face + edge
     }
   });
 }
@@ -940,10 +942,52 @@ function exportBake() {
    Toggled from the Tools panel. Everything here is kept out of the Blender bake list (noBake), so toggling never
    breaks the baked lighting; in Realistic mode these pieces are lit by the room's reflection probe. */
 let FURN_BED = true, FURN_SOFA = true, KITCHEN = "B";
+// Velvet sofa modelled + baked in Blender (bake/make_sofa.py → bake/sofa.glb); box sofa below is the fallback
+const SOFA_VER = "2026-11-28d";
+let SOFA_GLB = null, SOFA_STATE = "";                                // "" → not asked, "loading", "ok", "fail"
+function loadSofa() {
+  if (SOFA_STATE) return; SOFA_STATE = "loading";
+  new THREE.GLTFLoader().load("bake/sofa.glb?v=" + SOFA_VER, g => {
+    const sheen = { fabric_green: 0x5fae8a, fabric_burgundy: 0xc2566a };
+    g.scene.traverse(o => { if (!o.isMesh) return;
+      const src = o.material, nm = src.name;
+      const m = new THREE.MeshPhysicalMaterial({ map: src.map, roughness: nm === "wood" ? 0.45 : 0.88, metalness: 0 });
+      if (sheen[nm]) { m.sheen = lin(sheen[nm]); m.sheenRoughness = 0.5; }          // velvet: light glances off the nap
+      m.name = nm; o.material = m;
+      o.userData.label = nm === "wood" ? "sofa leg (walnut)" : nm === "fabric_burgundy" ? "cushion — burgundy velvet" : "sofa 220 — green velvet, tufted back";
+    });
+    SOFA_GLB = g.scene; SOFA_STATE = "ok"; build();
+  }, undefined, () => { SOFA_STATE = "fail"; });
+}
+// Organic coffee table (owner photo ref): 127 × 91 cm, 40 cm high; rounded-triangle glass top on two sculpted walnut pieces
+function coffeeTable(cx, cy) {
+  const H = 0.40, T = 0.019, sp = arr => { const sh = new THREE.Shape(); const v = arr.map(([a, b]) => new THREE.Vector2(a, b));
+    sh.moveTo(v[0].x, v[0].y); sh.splineThru(v.slice(1).concat([v[0]])); return sh; };
+  const top = sp([[-0.40, -0.62], [-0.44, -0.10], [-0.30, 0.42], [0.05, 0.63], [0.38, 0.40], [0.30, -0.05], [0.10, -0.45], [-0.15, -0.64]]);
+  const tg = new THREE.ExtrudeGeometry(top, { depth: T, bevelEnabled: true, bevelThickness: 0.002, bevelSize: 0.003, bevelSegments: 2, curveSegments: 64 });
+  tg.rotateX(-Math.PI / 2);
+  const glass = new THREE.MeshPhysicalMaterial({ color: lin(0xd6eee9), transparent: true, opacity: 0.25, roughness: 0.04, clearcoat: 1 });
+  const edge = new THREE.MeshPhysicalMaterial({ color: lin(0x3f8a7f), transparent: true, opacity: 0.75, roughness: 0.05 });
+  const tm = new THREE.Mesh(tg, [glass, edge]); tm.position.set(cx, H - T, cy); world.add(tm);
+  tm.userData.label = "coffee table 127×91×40 — glass top"; pickables.push(tm);
+  const walnut = S ? tmat("wood_walnut", 1, 1) : mat(C.wood);
+  const ex = (pts, d) => { const g = new THREE.ExtrudeGeometry(sp(pts), { depth: d, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 4, curveSegments: 48 }); g.translate(0, 0, -d / 2); return g; };
+  const ga = ex([[-0.52, 0.0], [-0.40, 0.0], [-0.30, 0.14], [-0.05, 0.10], [0.25, 0.16], [0.40, 0.0], [0.52, 0.0], [0.50, 0.24], [0.36, 0.36], [0.05, 0.29], [-0.30, 0.36], [-0.50, 0.22]], 0.05);
+  ga.rotateY(-Math.PI / 2);                                           // runs along plan y
+  const a = new THREE.Mesh(ga, walnut); a.position.set(cx - 0.08, 0, cy); world.add(a);
+  const gb = ex([[-0.06, 0.0], [0.06, 0.0], [0.10, 0.15], [0.26, 0.32], [0.30, 0.36], [0.02, 0.36], [-0.04, 0.22], [-0.09, 0.08]], 0.08);
+  const bm = new THREE.Mesh(gb, walnut); bm.position.set(cx + 0.12, 0, cy + 0.05); bm.rotation.y = 0.9; world.add(bm);   // slanted front leg
+  [a, bm].forEach(m => { m.userData.label = "coffee table base — sculpted walnut"; pickables.push(m); });
+}
 function noBakeSince(n0) { world.children.slice(n0).forEach(o => o.traverse(m => { m.userData.noBake = true; })); }
 function addFurniture() {
   const n0 = world.children.length;
-  if (FURN_SOFA) {                       // green velvet tufted sofa on the west wall near the balcony (photo ref)
+  if (FURN_SOFA) coffeeTable(1.82, 1.45);                           // in front of the sofa (sofa front at x 0.94)
+  if (FURN_SOFA && SOFA_STATE === "ok") {
+    const g = SOFA_GLB.clone(); g.position.set(0.02, 0, 0.35); world.add(g);
+    g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); pickables.push(o); } });
+  } else if (FURN_SOFA) {               // box version until the Blender sofa has loaded (or if it can't)
+    if (!SOFA_STATE) loadSofa();
     const v = mat(0x1d5a40, {roughness: 0.92}), vd = mat(0x16452f, {roughness: 0.9}), leg = mat(0x2a1c12, {roughness: 0.5});
     const x0 = 0.02, y0 = 0.35, Ls = 2.2, D = 0.92, A = 0.17, lab = "sofa 220 — green velvet, tufted back";
     [[x0 + 0.07, y0 + 0.07], [x0 + D - 0.07, y0 + 0.07], [x0 + 0.07, y0 + Ls - 0.07], [x0 + D - 0.07, y0 + Ls - 0.07]]
@@ -959,7 +1003,7 @@ function addFurniture() {
       .forEach(([c, yc, l]) => { const m = box(x0 + 0.24, yc, 0.12, 0.42, 0.50, 0.92, mat(c, {roughness: 0.85}), l); m.rotation.z = 0.28; });
   }
   if (FURN_BED) {                        // double bed 160 × 200, headboard on the living-room wall (not the bathroom wall)
-    const x0 = 3.85, yc = 1.70, W = 1.60, Lb = 2.0;
+    const x0 = 3.85, yc = 1.55, W = 1.60, Lb = 2.0;           // 15 cm towards the north wall (owner)
     const wood = S ? tmat(WOODKEY, Lb, 0.3) : mat(C.wood), fabric = mat(0xc9bdac, {roughness: 0.95});
     box(x0 + 0.10, yc - W / 2 + 0.05, Lb - 0.1, W - 0.1, 0, 0.10, mat(0x2b2620), null);              // recessed plinth
     box(x0 + 0.06, yc - W / 2 - 0.04, Lb + 0.06, W + 0.08, 0.10, 0.30, wood, "double bed 160×200");
