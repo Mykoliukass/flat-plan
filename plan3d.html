@@ -52,6 +52,16 @@
     <select autocomplete="off" id="preset" title="Preset"><option value="">— custom —</option><option value="moss">Moss fluted + dark wood + terrazzo (default)</option><option value="current">Bottle green + walnut (previous)</option></select>
     <button id="reset" title="Forget the menu choices saved in this browser and start again from the default look">↺ Reset to default</button>
   </div>
+  <div class="grp"><span class="cap">Furniture &amp; kitchen</span>
+    <label class="inline"><input autocomplete="off" id="fbed" type="checkbox" checked> Bed + night stands</label>
+    <label class="inline"><input autocomplete="off" id="fsofa" type="checkbox" checked> Sofa (green velvet)</label>
+    <select autocomplete="off" id="kitchen" title="Kitchen layout (no colours yet)">
+      <option value="none">Kitchen: none</option>
+      <option value="A">Kitchen A — L-shape, sink at the water point</option>
+      <option value="B" selected>Kitchen B — tall units + sink niche</option>
+      <option value="C">Kitchen C — whole wall tall, sink on the side</option>
+    </select>
+  </div>
   <div class="grp"><span class="cap">Lighting</span>
     <select autocomplete="off" id="lighting"><option value="baked" selected>Realistic (Blender)</option><option value="standard">Standard</option></select>
   </div>
@@ -926,6 +936,108 @@ function exportBake() {
   else { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"; sc.onload = go; document.head.appendChild(sc); }
 }
 
+/* ================= FURNITURE + KITCHEN LAYOUTS (owner, 2026-11-28) =================
+   Toggled from the Tools panel. Everything here is kept out of the Blender bake list (noBake), so toggling never
+   breaks the baked lighting; in Realistic mode these pieces are lit by the room's reflection probe. */
+let FURN_BED = true, FURN_SOFA = true, KITCHEN = "B";
+function noBakeSince(n0) { world.children.slice(n0).forEach(o => o.traverse(m => { m.userData.noBake = true; })); }
+function addFurniture() {
+  const n0 = world.children.length;
+  if (FURN_SOFA) {                       // green velvet tufted sofa on the west wall near the balcony (photo ref)
+    const v = mat(0x1d5a40, {roughness: 0.92}), vd = mat(0x16452f, {roughness: 0.9}), leg = mat(0x2a1c12, {roughness: 0.5});
+    const x0 = 0.02, y0 = 0.35, Ls = 2.2, D = 0.92, A = 0.17, lab = "sofa 220 — green velvet, tufted back";
+    [[x0 + 0.07, y0 + 0.07], [x0 + D - 0.07, y0 + 0.07], [x0 + 0.07, y0 + Ls - 0.07], [x0 + D - 0.07, y0 + Ls - 0.07]]
+      .forEach(([lx, ly]) => cyl(lx, ly, 0, 0.12, 0.022, leg, "sofa leg (dark wood)"));
+    box(x0, y0, D, Ls, 0.12, 0.40, v, lab);
+    box(x0, y0, D, A, 0.12, 0.66, v, lab); box(x0, y0 + Ls - A, D, A, 0.12, 0.66, v, lab);       // track arms
+    box(x0, y0 + A, 0.22, Ls - 2 * A, 0.40, 0.86, v, lab);                                    // back
+    const cw = (Ls - 2 * A) / 2;
+    [0, 1].forEach(i => box(x0 + 0.22, y0 + A + i * cw + 0.005, D - 0.24, cw - 0.01, 0.40, 0.52, v, "seat cushion"));
+    for (let r = 0; r < 3; r++) for (let yb = y0 + A + 0.1 + (r % 2) * 0.08; yb < y0 + Ls - A - 0.06; yb += 0.16) {   // buttons
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), vd); b.position.set(x0 + 0.222, 0.60 + r * 0.1, yb); world.add(b); }
+    [[0xb8892c, 0.62, "cushion — mustard velvet"], [0x2c6a50, 0.98, "cushion — green, gold pattern"], [0x6e1f2b, 1.95, "cushion — burgundy"]]
+      .forEach(([c, yc, l]) => { const m = box(x0 + 0.24, yc, 0.12, 0.42, 0.50, 0.92, mat(c, {roughness: 0.85}), l); m.rotation.z = 0.28; });
+  }
+  if (FURN_BED) {                        // double bed 160 × 200, headboard on the living-room wall (not the bathroom wall)
+    const x0 = 3.85, yc = 1.70, W = 1.60, Lb = 2.0;
+    const wood = S ? tmat(WOODKEY, Lb, 0.3) : mat(C.wood), fabric = mat(0xc9bdac, {roughness: 0.95});
+    box(x0 + 0.10, yc - W / 2 + 0.05, Lb - 0.1, W - 0.1, 0, 0.10, mat(0x2b2620), null);              // recessed plinth
+    box(x0 + 0.06, yc - W / 2 - 0.04, Lb + 0.06, W + 0.08, 0.10, 0.30, wood, "double bed 160×200");
+    box(x0, yc - W / 2 - 0.06, 0.07, W + 0.12, 0.10, 1.15, fabric, "upholstered headboard");
+    box(x0 + 0.08, yc - W / 2, Lb, W, 0.30, 0.52, mat(0xf4f2ee, {roughness: 0.9}), "mattress");
+    box(x0 + 0.62, yc - W / 2 - 0.02, Lb - 0.51, W + 0.04, 0.52, 0.58, mat(0xd8d1c4, {roughness: 0.95}), "duvet (linen)");
+    box(x0 + 0.08 + Lb + 0.03 - 0.03, yc - W / 2 - 0.02, 0.03, W + 0.04, 0.30, 0.58, mat(0xd8d1c4, {roughness: 0.95}), "duvet (linen)");
+    [-1, 1].forEach(sg => box(x0 + 0.12, yc + sg * (W / 4) - 0.34, 0.34, 0.68, 0.52, 0.66, mat(0xf7f5f0, {roughness: 0.9}), "pillow"));
+    [yc - W / 2 - 0.06 - 0.46, yc + W / 2 + 0.06 + 0.01].forEach(ny => {                     // night stands 45 × 40
+      box(x0, ny, 0.40, 0.45, 0.06, 0.55, wood, "night stand 45×40");
+      box(x0 + 0.40, ny + 0.02, 0.006, 0.41, 0.30, 0.31, mat(0x1d1a17), null);                      // drawer line
+      cyl(x0 + 0.20, ny + 0.225, 0.55, 0.75, 0.012, S ? brass() : mat(C.steel), "bedside lamp");
+      cyl(x0 + 0.20, ny + 0.225, 0.68, 0.84, 0.09, mat(0xf3eadb, {roughness: 0.9}), "bedside lamp shade");
+    });
+  }
+  noBakeSince(n0);
+}
+// Kitchen in the corner of the west wall (concrete, sockets) and the kitchen wall (y = 6.005, water + drain at x ≈ 1.25).
+// The kitchen wall runs x 0 – 2.095 (stub wall beyond it). Units 60 deep, worktop at 90, wall cabinets 35 deep.
+function addKitchen(WH) {
+  if (KITCHEN === "none") return;
+  const n0 = world.children.length;
+  const F = 0xf1efea, TOP = 0xb7b3aa, BLK = 0x1c1d1f, ST = 0xb8bbbf, PL = 0x8f8c86;
+  const Dp = 0.60, TH = 0.90, Y0 = 6.005 - Dp, TALL = Math.min(WH, 2.70);
+  const sBase = (a, b, l) => { box(a, Y0 + 0.05, b - a, Dp - 0.05, 0, 0.10, PL); box(a, Y0, b - a, Dp, 0.10, TH - 0.04, F, l); };
+  const wBase = (a, b, l) => { box(0, a, Dp - 0.05, b - a, 0, 0.10, PL); box(0, a, Dp, b - a, 0.10, TH - 0.04, F, l); };
+  const sTall = (a, b, l) => { box(a, Y0 + 0.05, b - a, Dp - 0.05, 0, 0.10, PL); box(a, Y0, b - a, Dp, 0.10, TALL, F, l); };
+  const sTop = (a, b) => box(a, Y0 - 0.02, b - a, Dp + 0.02, TH - 0.04, TH, TOP, "worktop");
+  const wTop = (a, b) => box(0, a, Dp + 0.02, b - a, TH - 0.04, TH, TOP, "worktop");
+  const sUp = (a, b, z0, z1, l) => box(a, 6.005 - 0.35, b - a, 0.35, z0, Math.min(z1, WH), F, l || "wall cabinet");
+  const wUp = (a, b, z0, z1, l) => box(0, a, 0.35, b - a, z0, Math.min(z1, WH), F, l || "wall cabinet");
+  const sFr = (a, b, z0, z1, c, l) => box(a + 0.008, Y0 - 0.012, b - a - 0.016, 0.012, z0, z1, c, l);       // fronts facing the room
+  const wFr = (a, b, z0, z1, c, l) => box(Dp, a + 0.008, 0.012, b - a - 0.016, z0, z1, c, l);
+  const sink = (cx, cy, alongX, w = 0.50) => { const a = alongX ? w : 0.42, b = alongX ? 0.42 : w;
+    box(cx - a / 2, cy - b / 2, a, b, TH - 0.002, TH + 0.002, ST, "sink (stainless)");
+    box(cx - a / 2 + 0.025, cy - b / 2 + 0.025, a - 0.05, b - 0.05, TH + 0.0005, TH + 0.003, 0x7d8085, "sink bowl");
+    alongX ? cyl(cx, 6.005 - 0.06, TH, TH + 0.32, 0.012, ST, "kitchen tap") : cyl(0.06, cy, TH, TH + 0.32, 0.012, ST, "kitchen tap"); };
+  const hob = (cx, cy, alongX) => { const a = alongX ? 0.58 : 0.51, b = alongX ? 0.51 : 0.58;
+    box(cx - a / 2, cy - b / 2, a, b, TH, TH + 0.006, BLK, "electric hob 60 (induction)");
+    [[-1, -1, 0.09], [1, -1, 0.07], [-1, 1, 0.07], [1, 1, 0.09]].forEach(([i, j, r]) => cyl(cx + i * a / 4.4, cy + j * b / 4.4, TH + 0.006, TH + 0.008, r, 0x3b3c40, null)); };
+  const ovenFr = (fr, a, b, z0, z1, l) => { fr(a, b, z0, z1, BLK, l); };
+  const KH = (fr, a, b, z) => fr(a + 0.06, b - 0.06, z, z + 0.02, ST, "handle");             // long steel handle
+  if (KITCHEN === "A") {                 // L-shape: sink + dishwasher at the water point, hob + oven on the west wall, freestanding fridge
+    sBase(0, 0.6, "corner cabinet"); sBase(0.6, 1.05, "dishwasher 45 (integrated)"); sBase(1.05, 1.65, "sink cabinet 60");
+    sBase(1.65, 2.095, "drawers 45"); sTop(0, 2.095); sink(1.35, Y0 + 0.30, true); sUp(0, 2.095, 1.45, 2.25);
+    wBase(4.805, Y0, "drawers 60"); wBase(4.205, 4.805, "cabinet with oven 60 under the hob"); wBase(3.605, 4.205, "drawers 60");
+    wTop(3.605, Y0); hob(0.30, 4.505, false); ovenFr(wFr, 4.205, 4.805, 0.16, 0.76, "built-in oven 60"); KH(wFr, 4.205, 4.805, 0.70);
+    wUp(4.805, Y0, 1.45, 2.25); box(0, 4.205, 0.40, 0.60, 1.55, 1.62, ST, "cooker hood"); wUp(4.205, 4.805, 1.62, 2.25);
+    wUp(3.605, 4.205, 1.45, 2.25, "wall cabinet with microwave"); wFr(3.605, 4.205, 1.52, 1.86, BLK, "microwave (in the wall cabinet)");
+    box(0.02, 2.98, 0.64, 0.60, 0, 1.85, ST, "fridge-freezer 60×185 (freestanding)");
+    wFr(2.98, 3.58, 0.745, 0.755, 0x55585c, null); box(0.66, 3.50, 0.025, 0.02, 0.85, 1.35, 0x8d9196, "fridge handle");
+    wUp(2.98, 3.58, 1.90, 2.25, "cabinet above the fridge");
+  } else if (KITCHEN === "B") {          // owner's idea: tall units to the ceiling on the kitchen wall, sink niche kept at the water point
+    sTall(0, 0.6, "tall unit: fridge-freezer 60×180 (integrated) + cabinet above");
+    sFr(0, 0.6, 0.12, 0.98, F, "freezer door"); sFr(0, 0.6, 1.00, 1.88, F, "fridge door"); sFr(0, 0.6, 1.90, TALL - 0.01, F, "top cabinet");
+    sBase(0.6, 1.05, "dishwasher 45 (integrated)"); sBase(1.05, 1.5, "sink cabinet 45"); sTop(0.6, 1.5); sink(1.275, Y0 + 0.30, true, 0.40);
+    sUp(0.6, 1.5, 1.45, TALL, "wall cabinets up to the ceiling");
+    sTall(1.5, 2.095, "tall unit: oven + microwave at eye level");
+    sFr(1.5, 2.095, 0.12, 0.78, F, "drawers under the oven"); ovenFr(sFr, 1.5, 2.095, 0.80, 1.40, "built-in oven 60 (eye level)"); KH(sFr, 1.5, 2.095, 1.34);
+    sFr(1.5, 2.095, 1.42, 1.80, BLK, "built-in microwave 38"); sFr(1.5, 2.095, 1.82, TALL - 0.01, F, "top cabinet");
+    wBase(4.805, Y0, "drawers 60 (pans)"); wBase(4.205, 4.805, "drawers 60 under the hob"); wBase(3.605, 4.205, "drawers 60");
+    wTop(3.605, Y0); hob(0.30, 4.505, false); box(0, 4.205, 0.40, 0.60, 1.55, 1.62, ST, "cooker hood");
+    wUp(4.805, Y0, 1.45, 2.25); wUp(4.205, 4.805, 1.62, 2.25); wUp(3.605, 4.205, 1.45, 2.25);
+  } else if (KITCHEN === "C") {          // whole kitchen wall tall (fridge, oven tower, pantry); sink, dishwasher + hob on the west wall
+    sTall(0, 0.6, "tall unit: fridge-freezer 60×180 (integrated)");
+    sFr(0, 0.6, 0.12, 0.98, F, "freezer door"); sFr(0, 0.6, 1.00, 1.88, F, "fridge door"); sFr(0, 0.6, 1.90, TALL - 0.01, F, "top cabinet");
+    sTall(0.6, 1.2, "tall unit: oven + microwave tower");
+    sFr(0.6, 1.2, 0.12, 0.78, F, "drawers"); ovenFr(sFr, 0.6, 1.2, 0.80, 1.40, "built-in oven 60 (eye level)"); KH(sFr, 0.6, 1.2, 1.34);
+    sFr(0.6, 1.2, 1.42, 1.80, BLK, "built-in microwave 38"); sFr(0.6, 1.2, 1.82, TALL - 0.01, F, "top cabinet");
+    sTall(1.2, 2.095, "tall pantry, 2 doors"); sFr(1.2, 1.645, 0.12, TALL - 0.01, F, "pantry door"); sFr(1.645, 2.095, 0.12, TALL - 0.01, F, "pantry door");
+    wBase(4.955, Y0, "drawers 45"); wBase(4.355, 4.955, "sink cabinet 60 — drain moved ≈1.3 m (pipe runs behind the tall units)");
+    wBase(3.755, 4.355, "dishwasher 60 (integrated)"); wBase(3.155, 3.755, "drawers 60 under the hob"); wBase(2.705, 3.155, "drawers 45");
+    wTop(2.705, Y0); sink(0.30, 4.655, false); hob(0.30, 3.455, false); box(0, 3.155, 0.40, 0.60, 1.55, 1.62, ST, "cooker hood");
+    wUp(3.755, Y0, 1.45, 2.25); wUp(3.155, 3.755, 1.62, 2.25); wUp(2.705, 3.155, 1.45, 2.25);
+  }
+  noBakeSince(n0);
+}
+
 function build() {
   if (HOLD) return;                                                // a preset is changing several menus at once
   { const ps = document.getElementById("preset");                   // show the preset the menus currently match (else "custom")
@@ -1043,6 +1155,7 @@ function build() {
     });
   }
   items.forEach(it => addItem(it, WH));
+  addFurniture(); addKitchen(WH);
   applyBake();
   if (CUT) world.traverse(o => { if (o.isMesh && !o.userData.baked && o.material && !o.material.isMeshBasicMaterial) o.material.side = THREE.DoubleSide; });  // cut objects look solid, not hollow
   if (BAKE_ON && !CUT_ON && S && BAKED) { hemi.intensity = 0.12; sun.intensity = 0.15; } else { sun.intensity = 0.5; }
@@ -1328,6 +1441,13 @@ document.getElementById("preset").onchange = e => {
   const place = () => { tools.style.top = (hdr.offsetHeight + 8) + "px"; };
   if (window.innerWidth < 640) tools.open = false;
   place(); addEventListener("resize", place); }
+{ const fb = document.getElementById("fbed"), fs2 = document.getElementById("fsofa"), kt = document.getElementById("kitchen");
+  try { const a = localStorage.getItem("flat60-fbed"), b = localStorage.getItem("flat60-fsofa"), k = localStorage.getItem("flat60-kitchen");
+        if (a) fb.checked = a === "on"; if (b) fs2.checked = b === "on"; if (k) kt.value = k; } catch (e) {}
+  FURN_BED = fb.checked; FURN_SOFA = fs2.checked; KITCHEN = kt.value;
+  fb.onchange = () => { FURN_BED = fb.checked; try { localStorage.setItem("flat60-fbed", fb.checked ? "on" : "off"); } catch (e) {} build(); };
+  fs2.onchange = () => { FURN_SOFA = fs2.checked; try { localStorage.setItem("flat60-fsofa", fs2.checked ? "on" : "off"); } catch (e) {} build(); };
+  kt.onchange = () => { KITCHEN = kt.value; try { localStorage.setItem("flat60-kitchen", kt.value); } catch (e) {} build(); }; }
 document.getElementById("reset").onclick = () => { forgetChoices(); location.reload(); };
 // Default look (owner, 2026-11-28): the moss preset, unless this browser already has its own menu choices saved
 { let saved = false;
