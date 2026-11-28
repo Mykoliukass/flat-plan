@@ -64,8 +64,9 @@ window.PLAN = {
   doorLeaves: [
     { name:"entrance",     hinge:[3.40,7.88], len:1.05, closed:180, open:270 }, // opens north into hall
     // Interior doors (owner, 2026-11-24): normal hinged doors in the cabinet wood, opening OUTWARD into the living room / hall.
-    // Hinged at the north jamb so the open bathroom door doesn't clash with the entrance door.
-    { name:"bathroom door",  hinge:[3.70,6.18],  len:0.90, closed:90, open:180 },
+    // Bathroom door hinged at the SOUTH jamb (owner, 2026-11-28): it opens towards the entrance door, not the kitchen.
+    // Note: fully open it crosses the swing of the open entrance door, so the two can't both be wide open at once.
+    { name:"bathroom door",  hinge:[3.70,7.08],  len:0.90, closed:270, open:180 },
     { name:"bedroom door",   hinge:[3.70,3.005], len:0.90, closed:90, open:180 },
     { name:"balcony door", hinge:[3.105,0.00], len:1.05, closed:180, open: 90 }, // RIGHT part of the glazing, hinged at the right, opens inward; ~1.05 wide (from photo)
   ],
