@@ -982,14 +982,14 @@ function coffeeTable(cx, cy) {
 function noBakeSince(n0) { world.children.slice(n0).forEach(o => o.traverse(m => { m.userData.noBake = true; })); }
 function addFurniture() {
   const n0 = world.children.length;
-  if (FURN_SOFA) coffeeTable(1.82, 1.45);                           // in front of the sofa (sofa front at x 0.94)
+  if (FURN_SOFA) coffeeTable(1.82, 1.11);                           // centred in front of the sofa (sofa front at x 0.94)
   if (FURN_SOFA && SOFA_STATE === "ok") {
-    const g = SOFA_GLB.clone(); g.position.set(0.02, 0, 0.35); world.add(g);
+    const g = SOFA_GLB.clone(); g.position.set(0.02, 0, 0.01); world.add(g);   // straight into the corner (owner)
     g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); pickables.push(o); } });
   } else if (FURN_SOFA) {               // box version until the Blender sofa has loaded (or if it can't)
     if (!SOFA_STATE) loadSofa();
     const v = mat(0x1d5a40, {roughness: 0.92}), vd = mat(0x16452f, {roughness: 0.9}), leg = mat(0x2a1c12, {roughness: 0.5});
-    const x0 = 0.02, y0 = 0.35, Ls = 2.2, D = 0.92, A = 0.17, lab = "sofa 220 — green velvet, tufted back";
+    const x0 = 0.02, y0 = 0.01, Ls = 2.2, D = 0.92, A = 0.17, lab = "sofa 220 — green velvet, tufted back";
     [[x0 + 0.07, y0 + 0.07], [x0 + D - 0.07, y0 + 0.07], [x0 + 0.07, y0 + Ls - 0.07], [x0 + D - 0.07, y0 + Ls - 0.07]]
       .forEach(([lx, ly]) => cyl(lx, ly, 0, 0.12, 0.022, leg, "sofa leg (dark wood)"));
     box(x0, y0, D, Ls, 0.12, 0.40, v, lab);
@@ -1140,9 +1140,11 @@ function addKitchen(WH) {
       makeClickable(g, "kc:larder", "tall pull-out larder 30 (bottles, oil, spices)");
       registerMover("kc:larder", k => { g.position.z = -0.48 * k; }); }
     box(1.8, Y0, 0.012, Dp, 0.10, TALL, F, null); box(2.083, Y0, 0.012, Dp, 0.10, TALL, F, null);   // larder carcass sides
-    // --- west wall run, kept short so there's ≈1 m before the sofa (owner, 2026-11-28; sofa ends at y 2.55):
-    //     pull-out 15 | sink 60 | hob 60 over drawers | dishwasher 45  → runs y 5.405 → 3.605
-    plinthW(3.605, Y0); wTop(3.605, Y0); sink(0.30, 4.955, false); hob(0.30, 4.355, false);
+    // --- west wall run, ending 1 m before the sofa (owner, 2026-11-28; sofa in the corner ends at y 2.21):
+    //     pull-out 15 | sink 60 | hob 60 over drawers | dishwasher 45 | drawers 40  → runs y 5.405 → 3.205
+    plinthW(3.205, Y0); wTop(3.205, Y0);
+    box(0.02, 3.205, Dp - 0.04, 0.40, 0.10, TH - 0.04, F, null);
+    drawer("kc:d40a", "W", 3.205, 3.605, 0.12, 0.47, "drawer 40"); drawer("kc:d40b", "W", 3.205, 3.605, 0.49, TH - 0.06, "drawer 40"); sink(0.30, 4.955, false); hob(0.30, 4.355, false);
     box(0.02, 5.255, Dp - 0.04, 0.15, 0.10, TH - 0.04, F, null);
     drawer("kc:p15", "W", 5.255, Y0, 0.12, TH - 0.06, "pull-out 15 (oil, trays)");
     hollowW(4.655, 5.255, 0.10, TH - 0.04, [0.45]);
@@ -1164,7 +1166,8 @@ function addKitchen(WH) {
       hingeA ? leaf(id, 0.361, a + 0.002, z0 + 0.01, z1 - 0.01, b - a - 0.004, -90, 8, F, "wall cabinet", -1)
              : leaf(id, 0.361, b - 0.002, z0 + 0.01, z1 - 0.01, b - a - 0.004, 90, -8, F, "wall cabinet", 1); };
     upper("kc:u1", 5.03, Y0, 1.45, 2.25, true); upper("kc:u2", 4.655, 5.03, 1.45, 2.25, true);
-    upper("kc:u3", 4.055, 4.655, 1.62, 2.25, true); upper("kc:u4", 3.605, 4.055, 1.45, 2.25, true);   // all hinged on the north edge: no clashes
+    upper("kc:u3", 4.055, 4.655, 1.62, 2.25, true); upper("kc:u4", 3.605, 4.055, 1.45, 2.25, true);
+    upper("kc:u5", 3.205, 3.605, 1.45, 2.25, true);   // all hinged on the north edge: no clashes
   }
   noBakeSince(n0);
 }
