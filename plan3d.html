@@ -58,8 +58,8 @@
     <select autocomplete="off" id="kitchen" title="Kitchen layout (no colours yet)">
       <option value="none">Kitchen: none</option>
       <option value="A">Kitchen A — L-shape, sink at the water point</option>
-      <option value="B" selected>Kitchen B — tall units + sink niche</option>
-      <option value="C">Kitchen C — whole wall tall, sink on the side</option>
+      <option value="B">Kitchen B — tall units + sink niche</option>
+      <option value="C" selected>Kitchen C — whole wall tall, sink on the side (default)</option>
     </select>
   </div>
   <div class="grp"><span class="cap">Lighting</span>
@@ -97,7 +97,7 @@
 const P = window.PLAN;
 // Menu choices are remembered per browser (localStorage "flat60-*"). Bump DEFAULTS_VER when the default look changes:
 // every browser then forgets its old choices once and opens on the new default.
-const DEFAULTS_VER = "2026-11-28";
+const DEFAULTS_VER = "2026-11-28c";       // bumped: Kitchen C became the default
 function forgetChoices() {
   try { Object.keys(localStorage).filter(k => k.startsWith("flat60-") && k !== "flat60-ver").forEach(k => localStorage.removeItem(k)); } catch (e) {}
 }
@@ -941,7 +941,7 @@ function exportBake() {
 /* ================= FURNITURE + KITCHEN LAYOUTS (owner, 2026-11-28) =================
    Toggled from the Tools panel. Everything here is kept out of the Blender bake list (noBake), so toggling never
    breaks the baked lighting; in Realistic mode these pieces are lit by the room's reflection probe. */
-let FURN_BED = true, FURN_SOFA = true, KITCHEN = "B";
+let FURN_BED = true, FURN_SOFA = true, KITCHEN = "C";
 // Velvet sofa modelled + baked in Blender (bake/make_sofa.py → bake/sofa.glb); box sofa below is the fallback
 const SOFA_VER = "2026-11-28d";
 let SOFA_GLB = null, SOFA_STATE = "";                                // "" → not asked, "loading", "ok", "fail"
