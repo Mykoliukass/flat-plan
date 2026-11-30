@@ -1057,7 +1057,7 @@ function applyBake() {
 }
 let BAKE_ENV = 0.55;
 let BAKE_INTENSITY = 1.25 / Math.PI;         // set from lightmap.json (three.js multiplies lightmaps by π)
-const BAKE_VER = "2026-11-30a";               // bump after each re-bake so browsers fetch the new files
+const BAKE_VER = "2026-11-30b";               // bump after each re-bake so browsers fetch the new files
 
 /* ---- export for Blender: open plan3d.html?export-bake locally with `python3 bake/receive_export.py` running ----
    Exports every bake candidate in world coordinates as b0..bN (same order applyBake uses), plain colours only
@@ -1609,8 +1609,30 @@ function addItem(it, WH) {
       break;
     case "upper":
       if (WH > (it.z0??1.45)) {
-        const z0 = it.z0??1.45, z1 = clip(it.z1??2.15);
-        const fl = WOODFLUTE === "fluted" && /above WC/.test(it.label || "");          // slats carry on up the toilet wall (owner, 2026-11-30)
+        let z0 = it.z0??1.45; const z1 = clip(it.z1??2.15), wcCab = /above WC/.test(it.label || "");
+        const fl = WOODFLUTE === "fluted" && wcCab;          // slats carry on up the toilet wall (owner, 2026-11-30)
+        if (wcCab) {   // open 30 cm shelf right above the WC frame, back in the same wood; the door starts above it (owner, 2026-11-30)
+          const NH = 0.30, t = 0.018, wd = S ? tmat(WOODKEY, w, NH) : C.wood, o = {noEdges: S};
+          box(x, y + h - t, w, t, z0, z0 + NH, S && fl ? tmat(fluteKey(WOODKEY), w, NH) : wd, "open shelf above the WC (30 cm, wood back)", o);
+          box(x, y, t, h, z0, z0 + NH, wd, null, o); box(x + w - t, y, t, h, z0, z0 + NH, wd, null, o);
+          box(x + t, y, w - 2 * t, h - t, z0, z0 + t, wd, "open shelf above the WC (30 cm, wood back)", o);
+          const n1 = world.children.length, b = z0 + t, cy = y + h / 2;
+          // toilet roll
+          cyl(x + 0.14, cy, b, b + 0.10, 0.055, mat(0xf4f2ee, {roughness: 1}), "toilet paper");
+          cyl(x + 0.14, cy, b + 0.10, b + 0.101, 0.021, mat(0x9c8f7e, {roughness: 1}), null);
+          // room spray (owner photo): clear bottle, black label, black collar + trigger head
+          const sx = x + 0.37, bw = 0.058, bd = 0.04, bh = 0.165;
+          box(sx - bw / 2, cy - bd / 2, bw, bd, b, b + bh, new THREE.MeshPhysicalMaterial({color: lin(0xe9eef0), roughness: 0.05, transparent: true, opacity: 0.28, clearcoat: 1}), "room spray (clear bottle, black label)");
+          box(sx - bw / 2 + 0.004, cy - bd / 2 + 0.004, bw - 0.008, bd - 0.008, b + 0.003, b + bh * 0.8, mat(0xf3f1e8, {roughness: 0.2, transparent: true, opacity: 0.5}), null);
+          box(sx - 0.017, cy - bd / 2 - 0.0015, 0.034, 0.0015, b + 0.03, b + 0.135, mat(0x151515, {roughness: 0.5}), null);
+          box(sx - 0.003, cy - bd / 2 - 0.0025, 0.006, 0.001, b + 0.07, b + 0.11, mat(0xe8e2d0), null);
+          cyl(sx, cy, b + bh, b + bh + 0.025, 0.014, mat(0x111111, {roughness: 0.4}), null);
+          box(sx - 0.016, cy - 0.025, 0.032, 0.05, b + bh + 0.025, b + bh + 0.06, mat(0x111111, {roughness: 0.4}), "spray trigger head");
+          const trig = box(sx - 0.007, cy - 0.04, 0.014, 0.012, b + bh - 0.01, b + bh + 0.04, mat(0x111111, {roughness: 0.4}), null); trig.rotation.x = -0.35;
+          box(sx - 0.006, cy - 0.045, 0.012, 0.02, b + bh + 0.045, b + bh + 0.057, mat(0x111111, {roughness: 0.4}), null);
+          noBakeSince(n1);
+          z0 += NH;
+        }
         cabinet("cab:" + (it.label || "upper"), x, y, w, h, z0, z1, it.hinge || "left", (it.label || "upper cabinet") + (fl ? " — fluted door" : ""), null, fl ? fluteKey(WOODKEY) : null);
       }
       break;
