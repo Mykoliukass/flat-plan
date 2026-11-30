@@ -901,7 +901,7 @@ function bathroomFinishes(WH) {
   (ENDTILES ? upper : bigWall)(5.69, 7.395 - o, 6.49, 7.395 - o, BAND, WH);           // "Shower end wall" menu (2026-11-28)
   bath(STRIP === "big" && !LB ? bigWall : tileWall)(5.42, 7.395 - o, 5.69, 7.395 - o, 0, BAND);  // strip by the wood wall (comment #10)
   bath(STRIP === "full" ? tileWall : bigWall)(5.42, 7.395 - o, 5.69, 7.395 - o, BAND, WH);
-  walnutWall(4.87, 7.395 - o, 5.42, 7.395 - o, 0, 1.20);          // toilet wall: wood up to the frame top; the cabinet above is wood too
+  panel(4.87, 7.395 - o, 5.42, 7.395 - o, 0, 1.20, WOODKEY, "wood wall panelling (plain planks) — " + WOODS[WOODKEY.slice(5)].name);   // toilet wall: plain wood; the cabinet above is wood too
   bigWall(3.85, 7.88 - o, 4.47, 7.88 - o, 0, WH);                 // corridor wall behind the laundry bay
   vanity(3.85 + o, 5.59, 3.85 + o, 6.18, 0, WH);                  // west wall, either side of the doorway
   vanity(3.85 + o, 7.08, 3.85 + o, 7.88, 0, WH);
@@ -1030,14 +1030,14 @@ function applyBake() {
     if (name.startsWith("x_") && e.geometry.attributes.uv2) add(e.geometry, e.material.clone(), name.slice(2).replace(/_/g, " "));
   });
   { let wall = null;                                                 // fluted cabinet door above the WC (not in the bake: it opens)
-    world.traverse(o => { if (o.userData.baked && /^fluted wood slats/.test(o.userData.label || "") && o.geometry.attributes.uv2) {
+    world.traverse(o => { if (o.userData.baked && /^wood wall panelling \(plain planks\)/.test(o.userData.label || "") && o.geometry.attributes.uv2) {
       o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox; if (bb.min.x > 4.8 && bb.max.x < 5.5 && bb.min.z > 7.2) wall = o; } });
     if (wall) {                                                      // lightmap texel from the top part of that panel
       const g = wall.geometry, pa = g.attributes.position, uv = g.attributes.uv2, top = g.boundingBox.max.y;
       let u = 0, v = 0, n = 0;
       for (let i = 0; i < pa.count; i++) if (pa.getY(i) > top - 0.25) { u += uv.getX(i); v += uv.getY(i); n++; }
       u /= n; v /= n;
-      world.traverse(o => { if (!o.isMesh || !/above WC — fluted door/.test(o.userData.label || "")) return;
+      world.traverse(o => { if (!o.isMesh || !/^cab:(recessed cabinet above WC|service)/.test(o.userData.toggleId || "")) return;
         const ge = o.geometry.clone(), c = ge.attributes.position.count, a = new Float32Array(c * 2);
         for (let i = 0; i < c; i++) { a[2 * i] = u; a[2 * i + 1] = v; }
         ge.setAttribute("uv2", new THREE.BufferAttribute(a, 2)); o.geometry = ge;
@@ -1603,17 +1603,17 @@ function addItem(it, WH) {
           cyl(x + w / 2 - 0.08, y + h - 0.06, 0.95, 1.00, 0.02, S ? brass() : C.steel, "cold-water valve for the washer");
           box(x + w / 2 + 0.02, y + h - 0.09, 0.10, 0.07, 0.80, 0.95, mat(0xbdbdb8), "2-inlet siphon (washer drain + dryer condensate)");
           [1.25, 1.36].forEach(z => box(x + w / 2 - 0.04, y + h - 0.03, 0.08, 0.012, z - 0.04, z + 0.04, mat(0xf4f4f2), "IP44 socket"));
-        });
+        }, WOODFLUTE === "fluted" ? fluteKey(WOODKEY) : null);              // "Wood surface → Fluted": grooves on this door
       } else
         box(x,y,w,h,it.z0??0,clip(it.z1??1.2), C.box, it.label||"boxing");
       break;
     case "upper":
       if (WH > (it.z0??1.45)) {
         let z0 = it.z0??1.45; const z1 = clip(it.z1??2.15), wcCab = /above WC/.test(it.label || "");
-        const fl = WOODFLUTE === "fluted" && wcCab;          // slats carry on up the toilet wall (owner, 2026-11-30)
+        const fl = false;                                    // toilet wall + cabinet above stay plain planks (grooves are on the service column)
         if (wcCab) {   // open 30 cm shelf right above the WC frame, back in the same wood; the door starts above it (owner, 2026-11-30)
           const NH = 0.30, t = 0.018, wd = S ? tmat(WOODKEY, w, NH) : C.wood, o = {noEdges: S};
-          box(x, y + h - t, w, t, z0, z0 + NH, S && fl ? tmat(fluteKey(WOODKEY), w, NH) : wd, "open shelf above the WC (30 cm, wood back)", o);
+          box(x, y + h - t, w, t, z0, z0 + NH, wd, "open shelf above the WC (30 cm, wood back)", o);
           box(x, y, t, h, z0, z0 + NH, wd, null, o); box(x + w - t, y, t, h, z0, z0 + NH, wd, null, o);
           box(x + t, y, w - 2 * t, h - t, z0, z0 + t, wd, "open shelf above the WC (30 cm, wood back)", o);
           const n1 = world.children.length, b = z0 + t, cy = y + h / 2;
