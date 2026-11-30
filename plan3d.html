@@ -40,7 +40,7 @@
   <label>Green walls <select autocomplete="off" id="tilelayout"><option value="bath">Around the bath (previous)</option><option value="vanity">Vanity + door walls, light bath walls (moss)</option><option value="none">No small tiles: big tiles + wood slats behind the mirror</option></select></label>
   <label>Wood <select autocomplete="off" id="wood"></select></label>
   <label>Wood surface <select autocomplete="off" id="woodflute"><option value="flat">Flat boards</option><option value="fluted">Fluted slats (grooves)</option></select></label>
-  <label>Fixtures <select autocomplete="off" id="fixtures"><option value="brass">Brass + white ceramic</option><option value="black">Matte black (WC, basin, taps, shower, rail)</option><option value="bronze">Bronze plumbing + black WC</option></select></label>
+  <label>Fixtures <select autocomplete="off" id="fixtures"><option value="brass">Brass + white ceramic</option><option value="black">Matte black (WC, basin, taps, shower, rail)</option><option value="bronze">Bronze plumbing (taps, shower), black WC, rail + handles</option></select></label>
   <label>Basin <select autocomplete="off" id="basinstyle"><option value="integrated">Carved into a 12 cm stone top</option><option value="vessel">Dark marble vessel, thin walls, slim top</option></select></label>
   <label>Mirror <select autocomplete="off" id="mirror"><option value="pebble">Pebble, stone frame</option><option value="roundwood">Round, wood frame</option><option value="backlit">Round, backlit (LED halo)</option></select></label>
   <label>Bathroom floor <select autocomplete="off" id="floortile"></select></label>
@@ -675,6 +675,8 @@ function fluteKey(key, horiz = false) {
 let FIXTURES = "brass", MIRROR = "pebble", WOODFLUTE = "flat", BARSTYLE = "fluted", BASINSTYLE = "integrated";
 // brushed bronze: warm and only partly metallic, so it still reads as bronze (not black) in the dim, baked bathroom
 const bronze       = () => new THREE.MeshStandardMaterial({color: lin(0xb3814f), metalness: 0.6, roughness: 0.34});
+// non-plumbing metal (towel rail, glass profiles, door handles): with "Bronze plumbing" these stay matte black (owner, 2026-11-30)
+const trimMetal    = () => FIXTURES === "brass" ? brass() : blackMetal();
 const fixMetal     = () => FIXTURES === "black" ? blackMetal() : FIXTURES === "bronze" ? bronze() : brass();
 const blackMetal   = () => new THREE.MeshStandardMaterial({color: lin(0x1b1b1b), metalness: 0.55, roughness: 0.42});
 const blackCeramic = () => new THREE.MeshPhysicalMaterial({color: lin(0x1c1c1d), roughness: 0.36, clearcoat: 0.5, clearcoatRoughness: 0.22});
@@ -935,7 +937,7 @@ function hingedLeaf(id, hx, hy, z0, z1, len, thick, closedRot, openRot, material
   const leaf = new THREE.Mesh(new THREE.BoxGeometry(len, z1 - z0, thick), mat(material)); leaf.position.set(len / 2, (z1 - z0) / 2, 0); g.add(leaf);
   if (!S) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(leaf.geometry), new THREE.LineBasicMaterial({color: 0x6b6b66})); e.position.copy(leaf.position); g.add(e); }
   if (handles) [1, -1].forEach(side => {                       // lever handles on both faces
-    const HM = () => S ? fixMetal() : mat(C.steel);
+    const HM = () => S ? trimMetal() : mat(C.steel);
     const h = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.018, 0.018), HM());
     h.position.set(len - 0.12, 1.02 - z0, side * (thick / 2 + 0.035)); g.add(h);
     const r = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 20), HM());
@@ -1551,8 +1553,8 @@ function addItem(it, WH) {
           z0, 2.0, S ? PAL.glass : C.glass, "fixed glass screen", {transparent:true,opacity:S?0.22:0.35});
       if (S && !hor) {   // brass profile on the wall edge and the free edge
         const y0 = Math.min(y,it.y2), y1 = Math.max(y,it.y2);
-        box(x-0.01,y1-0.015,0.02,0.015,z0,2.0,MET(),"glass profile");
-        box(x-0.01,y0,0.02,0.015,z0,2.0,MET(),"glass profile");
+        box(x-0.01,y1-0.015,0.02,0.015,z0,2.0,trimMetal(),"glass profile");
+        box(x-0.01,y0,0.02,0.015,z0,2.0,trimMetal(),"glass profile");
       }
       break; }
     case "wc": {
@@ -1717,7 +1719,7 @@ function addItem(it, WH) {
       }
       break;
     case "towel": {
-      const z0 = it.z0??0.3, z1 = it.z1??1.5, m = () => S ? MET() : C.rail;
+      const z0 = it.z0??0.3, z1 = it.z1??1.5, m = () => S ? trimMetal() : C.rail;
       box(x,y+0.03,0.025,0.03,z0,z1,m(),label); box(x+w-0.025,y+0.03,0.025,0.03,z0,z1,m(),label);
       for (let z=z0+0.05; z<z1; z+=0.12) box(x,y+0.04,w,0.02,z,z+0.02,m(),label+" (electric, hard-wired)");
       break; }
