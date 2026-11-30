@@ -673,7 +673,8 @@ function fluteKey(key, horiz = false) {
   return fk;
 }
 let FIXTURES = "brass", MIRROR = "pebble", WOODFLUTE = "flat", BARSTYLE = "fluted", BASINSTYLE = "integrated";
-const bronze       = () => new THREE.MeshStandardMaterial({color: lin(0x8a6038), metalness: 1, roughness: 0.38});
+// brushed bronze: warm and only partly metallic, so it still reads as bronze (not black) in the dim, baked bathroom
+const bronze       = () => new THREE.MeshStandardMaterial({color: lin(0xb3814f), metalness: 0.6, roughness: 0.34});
 const fixMetal     = () => FIXTURES === "black" ? blackMetal() : FIXTURES === "bronze" ? bronze() : brass();
 const blackMetal   = () => new THREE.MeshStandardMaterial({color: lin(0x1b1b1b), metalness: 0.55, roughness: 0.42});
 const blackCeramic = () => new THREE.MeshPhysicalMaterial({color: lin(0x1c1c1d), roughness: 0.36, clearcoat: 0.5, clearcoatRoughness: 0.22});
@@ -1026,8 +1027,23 @@ function applyBake() {
   Object.entries(BAKED.byKey).forEach(([name, e]) => {                // props made in Blender
     if (name.startsWith("x_") && e.geometry.attributes.uv2) add(e.geometry, e.material.clone(), name.slice(2).replace(/_/g, " "));
   });
+  { let wall = null;                                                 // fluted cabinet door above the WC (not in the bake: it opens)
+    world.traverse(o => { if (o.userData.baked && /^fluted wood slats/.test(o.userData.label || "") && o.geometry.attributes.uv2) {
+      o.geometry.computeBoundingBox(); const bb = o.geometry.boundingBox; if (bb.min.x > 4.8 && bb.max.x < 5.5 && bb.min.z > 7.2) wall = o; } });
+    if (wall) {                                                      // lightmap texel from the top part of that panel
+      const g = wall.geometry, pa = g.attributes.position, uv = g.attributes.uv2, top = g.boundingBox.max.y;
+      let u = 0, v = 0, n = 0;
+      for (let i = 0; i < pa.count; i++) if (pa.getY(i) > top - 0.25) { u += uv.getX(i); v += uv.getY(i); n++; }
+      u /= n; v /= n;
+      world.traverse(o => { if (!o.isMesh || !/above WC — fluted door/.test(o.userData.label || "")) return;
+        const ge = o.geometry.clone(), c = ge.attributes.position.count, a = new Float32Array(c * 2);
+        for (let i = 0; i < c; i++) { a[2 * i] = u; a[2 * i + 1] = v; }
+        ge.setAttribute("uv2", new THREE.BufferAttribute(a, 2)); o.geometry = ge;
+        const m = o.material.clone(); m.lightMap = BAKED.lightmap; m.lightMapIntensity = BAKE_INTENSITY;
+        m.envMap = BAKED.probes.bath; m.envMapIntensity = BAKE_ENV; o.material = m; o.userData.lit = true; });
+    } }
   world.traverse(o => {                                              // mirror, glass, moving parts reflect their room too
-    if (!o.isMesh || o.userData.baked || !o.material || o.material.isMeshBasicMaterial) return;
+    if (!o.isMesh || o.userData.baked || o.userData.lit || !o.material || o.material.isMeshBasicMaterial) return;
     box.setFromObject(o); box.getCenter(ctr);
     if (ctr.x > BAKE_BOX.x0 && ctr.x < BAKE_BOX.x1 && ctr.z > BAKE_BOX.y0 && ctr.z < BAKE_BOX.y1) {
       const probe = BAKED.probes[roomOf(ctr.x, ctr.z)];
@@ -1841,6 +1857,11 @@ document.getElementById("lighting").onchange = e => {
   set(el.value);
   el.onchange = () => { set(el.value); try { localStorage.setItem("flat60-" + id, el.value); } catch (e) {} build(); };
 });
+try { const g = k => localStorage.getItem("flat60-" + k);
+  if (!g("dark2") && g("tilelayout") === "none" && g("fixtures") === "black" && g("mirror") === "backlit") {
+    HOLD = true; ["fixtures", "basinstyle"].forEach((id, i) => { const el = document.getElementById(id); el.value = ["bronze", "vessel"][i]; el.onchange(); }); HOLD = false;
+  }
+  localStorage.setItem("flat60-dark2", "1"); } catch (e) {}
 // Presets set several menus at once; each menu can still be changed afterwards
 const PRESETS = {
   current: { wood: "walnut", floortile: "floor", greentile: "bottle", bigtile: "lavender", bathside: "white", tilelayout: "bath",
