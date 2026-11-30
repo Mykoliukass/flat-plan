@@ -19,7 +19,8 @@ import numpy as np
 from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
-SRC, OUT = argv[0], argv[1]
+import os
+SRC, OUT = os.path.abspath(argv[0]), os.path.abspath(argv[1]).replace("\\", "/")   # absolute: Blender saves images relative to itself otherwise
 SIZE = int(argv[2]) if len(argv) > 2 else 4096
 SAMPLES = int(argv[3]) if len(argv) > 3 else 512
 SKY = float(argv[4]) if len(argv) > 4 else 2.0
@@ -117,8 +118,12 @@ if rims and apron:
     log("bath rebuilt")
 
 # Wall-hung toilet: rounded bowl tapering to the front + seat (replaces two boxes)
-bowl = find(lambda l: l == "wall-hung WC"); seat = find(lambda l: l.startswith("WC seat"))
-if bowl and seat:
+bowl = find(lambda l: l.startswith("wall-hung WC")); seat = find(lambda l: l.startswith("WC seat"))
+if bowl and seat and len(bowl[0].data.vertices) > 24:          # since 2026-11-30 the web already models a rounded bowl: keep it
+    for o in bowl + seat:
+        for pg in o.data.polygons: pg.use_smooth = True
+    log("toilet kept (rounded bowl from the web)")
+elif bowl and seat:
     lo, hi = bbox(bowl[0]); slo, shi = bbox(seat[0]); cx = (lo.x + hi.x) / 2
     front = hi.y                                                        # front = towards the room (larger Blender y)
     def taper(v, lo=lo, hi=hi, cx=cx):
@@ -147,7 +152,7 @@ if top and basin:
 # ---------------------------------------------------------------- 2) soft bevelled edges on every remaining box
 n_bev = 0
 for o in [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.get("plane") and o.name not in
-          ("tub", "tub_lip", "apron", "wc_bowl", "wc_seat", "stone_top", "drain")]:
+          ("tub", "tub_lip", "apron", "wc_bowl", "wc_seat", "stone_top", "drain") and not label(o).startswith(("wall-hung WC", "WC seat"))]:
     me = o.data
     if len(me.vertices) != 24: continue                                # only simple boxes
     lo, hi = bbox(o); dmin = min(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z)
