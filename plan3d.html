@@ -42,7 +42,7 @@
   <label>Wood surface <select autocomplete="off" id="woodflute"><option value="flat">Flat boards</option><option value="fluted">Fluted slats (grooves)</option></select></label>
   <label>Fixtures <select autocomplete="off" id="fixtures"><option value="brass">Brass + white ceramic</option><option value="black">Matte black (WC, basin, taps, shower, rail)</option><option value="bronze">Bronze plumbing (taps, shower), black WC, rail + handles</option></select></label>
   <label>Basin <select autocomplete="off" id="basinstyle"><option value="integrated">Carved into a 12 cm stone top</option><option value="vessel">Dark marble vessel, thin walls, slim top</option></select></label>
-  <label>Mirror <select autocomplete="off" id="mirror"><option value="pebble">Pebble, stone frame</option><option value="roundwood">Round, wood frame</option><option value="backlit">Round, backlit (LED halo)</option></select></label>
+  <label>Mirror <select autocomplete="off" id="mirror"><option value="pebble">Pebble, stone frame</option><option value="roundwood">Round, wood frame</option><option value="backlit">Round, backlit halo + front make-up light ring</option></select></label>
   <label>Bathroom floor <select autocomplete="off" id="floortile"></select></label>
   <label>Flat floor <select autocomplete="off" id="flatfloor"></select></label>
   <label>Small tiles height <select autocomplete="off" id="tileheight"><option value="band">2 rows above the bath</option><option value="full">To the ceiling (bath walls)</option></select></label>
@@ -1729,6 +1729,14 @@ function addItem(it, WH) {
               transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
             halo.position.set(cx, cz, y + 0.006); world.add(halo);
             const L = new THREE.PointLight(lin(0xffb877), 0.35, 1.6, 2); L.position.set(cx, cz - 0.45, y + 0.10); world.add(L);
+            // make-up light (owner picked option A, 2026-12-01): frosted LED band in the mirror face shining straight at you,
+            // neutral-warm 3500 K, CRI 90+; the warm halo behind stays for evenings
+            const band = new THREE.Mesh(new THREE.RingGeometry(R - 0.075, R - 0.042, 128),
+              new THREE.MeshBasicMaterial({ color: new THREE.Color(2.3, 2.1, 1.8), toneMapped: false }));
+            band.position.set(cx, cz, y + off + 0.0055); world.add(band);
+            band.userData.label = "front make-up light — frosted LED ring in the mirror, 3500 K, CRI 90+"; pickables.push(band);
+            [-1, 1].forEach(sd => { const F = new THREE.PointLight(lin(0xffe6cc), 0.32, 2.2, 2);                   // light from the ring itself
+              F.position.set(cx + sd * (R - 0.058), cz, y + off + 0.02); world.add(F); });                          // (its mirror reflection hides in the band)
           }
         } else if (S) {  // PEBBLE mirror (owner sketch): ~80 cm wide, organic shape, stone-grey textured frame
           const W = 0.80, Hm = z1 - z0, cx = x + w / 2, cz = (z0 + z1) / 2, rim = 0.035;
