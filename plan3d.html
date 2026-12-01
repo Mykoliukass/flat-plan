@@ -112,7 +112,7 @@
 const P = window.PLAN;
 // Menu choices are remembered per browser (localStorage "flat60-*"). Bump DEFAULTS_VER when the default look changes:
 // every browser then forgets its old choices once and opens on the new default.
-const DEFAULTS_VER = "2026-12-01";        // bumped: Dark preset became the default
+const DEFAULTS_VER = "2026-12-01b";       // bumped: Dark preset default, with the full-width basin
 function forgetChoices() {
   try { Object.keys(localStorage).filter(k => k.startsWith("flat60-") && k !== "flat60-ver").forEach(k => localStorage.removeItem(k)); } catch (e) {}
 }
@@ -1900,7 +1900,7 @@ const PRESETS = {
   teal:    { wood: "reclaimed", floortile: "slate", greentile: "tealsq", bigtile: "concrete", bathside: "brown", tilelayout: "vanity",
              fixtures: "brass", mirror: "roundwood", woodflute: "flat", basinstyle: "integrated" },
   dark:    { wood: "caramel", floortile: "taupe", greentile: "moss", bigtile: "taupe", bathside: "black", tilelayout: "none",
-             fixtures: "bronze", mirror: "backlit", woodflute: "fluted", basinstyle: "vessel" },
+             fixtures: "bronze", mirror: "backlit", woodflute: "fluted", basinstyle: "integrated" },   // full-width carved top (owner, 2026-12-01)
 };
 document.getElementById("preset").onchange = e => {
   const pr = PRESETS[e.target.value]; if (!pr) return;
