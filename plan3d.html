@@ -65,6 +65,7 @@
   <div class="grp"><span class="cap">Furniture &amp; kitchen</span>
     <label class="inline"><input autocomplete="off" id="fbed" type="checkbox" checked> Bed + night stands</label>
     <label class="inline"><input autocomplete="off" id="fsofa" type="checkbox" checked> Sofa + coffee table</label>
+    <label class="inline"><input autocomplete="off" id="fdining" type="checkbox" checked> Round table + 4 chairs (drag to move)</label>
     <select autocomplete="off" id="kitchen" title="Kitchen layout (no colours yet)">
       <option value="none">Kitchen: none</option>
       <option value="B">Kitchen B — fridge by the stub wall, appliance garage, bar</option>
@@ -1129,6 +1130,33 @@ function coffeeTable(cx, cy) {
   const bm = new THREE.Mesh(gb, walnut); bm.position.set(cx + 0.12, 0, cy + 0.05); bm.rotation.y = 0.9; world.add(bm);   // slanted front leg
   [a, bm].forEach(m => { m.userData.label = "coffee table base — sculpted walnut"; pickables.push(m); });
 }
+// Round dining table Ø90 + 4 chairs in the kitchen (owner, 2026-12-01). Drag it with the mouse/finger to move it,
+// double-click it to turn it 45°. Position is remembered in this browser. Not part of the Blender bake.
+let FURN_DINING = true, DINING = { x: 1.85, y: 4.20, rot: 0 }, DINING_GRP = null;
+try { const d = JSON.parse(localStorage.getItem("flat60-dining") || "null"); if (d && [d.x, d.y, d.rot].every(Number.isFinite)) DINING = d; } catch (e) {}
+function diningSet() {
+  const g = new THREE.Group(), R = 0.45, TH = 0.75;
+  const wood = S ? tmat(WOODKEY, 0.9, 0.9) : mat(C.wood), dark = mat(0x2a241f, {roughness: 0.6});
+  const add = (geo, m, x, y, z, label) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o);
+    o.userData.label = label; o.userData.dragId = "dining"; pickables.push(o); return o; };
+  const tl = "round dining table Ø90 — drag to move, double-click to turn";
+  add(new THREE.CylinderGeometry(R, R, 0.03, 64), wood, 0, TH - 0.015, 0, tl);
+  add(new THREE.CylinderGeometry(0.05, 0.06, TH - 0.03, 24), wood, 0, (TH - 0.03) / 2, 0, tl);           // pedestal
+  add(new THREE.CylinderGeometry(0.24, 0.26, 0.025, 48), dark, 0, 0.0125, 0, tl);                         // round foot
+  const cl = "dining chair — drag to move the set";
+  for (let i = 0; i < 4; i++) {
+    const c = new THREE.Group(), a = i * Math.PI / 2; c.rotation.y = a;
+    c.position.set(Math.sin(a) * 0.50, 0, Math.cos(a) * 0.50);                                          // tucked in a little
+    const part = (w, h, d, x, y, z, m) => { const o = add(new THREE.BoxGeometry(w, h, d), m, x, y, z, cl); g.remove(o); c.add(o); };
+    part(0.42, 0.035, 0.42, 0, 0.45, 0.06, wood);                                                       // seat (front edge under the table)
+    [[-0.18, -0.12], [0.18, -0.12], [-0.18, 0.24], [0.18, 0.24]].forEach(([lx, lz]) => part(0.03, 0.43, 0.03, lx, 0.215, lz, wood));
+    part(0.03, 0.40, 0.03, -0.18, 0.67, 0.25, wood); part(0.03, 0.40, 0.03, 0.18, 0.67, 0.25, wood);    // back posts
+    part(0.40, 0.09, 0.02, 0, 0.80, 0.255, wood);                                                       // curved-look back rail
+    g.add(c);
+  }
+  g.position.set(DINING.x, 0, DINING.y); g.rotation.y = DINING.rot;
+  world.add(g); DINING_GRP = g;
+}
 function noBakeSince(n0) { world.children.slice(n0).forEach(o => o.traverse(m => { m.userData.noBake = true; })); }
 function addFurniture() {
   const n0 = world.children.length;
@@ -1152,6 +1180,7 @@ function addFurniture() {
     [[0xb8892c, 0.62, "cushion — mustard velvet"], [0x2c6a50, 0.98, "cushion — green, gold pattern"], [0x6e1f2b, 1.95, "cushion — burgundy"]]
       .forEach(([c, yc, l]) => { const m = box(x0 + 0.24, yc, 0.12, 0.42, 0.50, 0.92, mat(c, {roughness: 0.85}), l); m.rotation.z = 0.28; });
   }
+  DINING_GRP = null; if (FURN_DINING) diningSet();
   if (FURN_BED) {                        // double bed 160 × 200, headboard on the living-room wall (not the bathroom wall)
     const x0 = 3.85, yc = 1.55, W = 1.60, Lb = 2.0;           // 15 cm towards the north wall (owner)
     const wood = S ? tmat(WOODKEY, Lb, 0.3) : mat(C.wood), fabric = mat(0xc9bdac, {roughness: 0.95});
@@ -1930,6 +1959,10 @@ document.getElementById("preset").onchange = e => {
   FURN_BED = fb.checked; FURN_SOFA = fs2.checked; KITCHEN = kt.value;
   fb.onchange = () => { FURN_BED = fb.checked; try { localStorage.setItem("flat60-fbed", fb.checked ? "on" : "off"); } catch (e) {} build(); };
   fs2.onchange = () => { FURN_SOFA = fs2.checked; try { localStorage.setItem("flat60-fsofa", fs2.checked ? "on" : "off"); } catch (e) {} build(); };
+  const fd = document.getElementById("fdining");
+  try { const d = localStorage.getItem("flat60-fdining"); if (d) fd.checked = d === "on"; } catch (e) {}
+  FURN_DINING = fd.checked;
+  fd.onchange = () => { FURN_DINING = fd.checked; try { localStorage.setItem("flat60-fdining", fd.checked ? "on" : "off"); } catch (e) {} build(); };
   kt.onchange = () => { KITCHEN = kt.value; try { localStorage.setItem("flat60-kitchen", kt.value); } catch (e) {} build(); }; }
 document.getElementById("reset").onclick = () => { forgetChoices(); location.reload(); };
 // Default look (owner, 2026-12-01): the Dark preset (warm-grey stone, caramel oak), unless this browser has its own choices saved
@@ -1948,6 +1981,31 @@ document.getElementById("reset").onclick = () => { forgetChoices(); location.rel
     if (hit && hit.object.userData.toggleId) { const id = hit.object.userData.toggleId; OPENSTATE[id] = !OPENSTATE[id]; }
   });
 }
+/* ---- drag the dining set around (and double-click to turn it 45°) ---- */
+{ const cv = renderer.domElement, rc = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  let drag = null;
+  const ndc = e => new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  const hitDining = e => { if (!DINING_GRP) return false; rc.setFromCamera(ndc(e), camera);
+    const h = rc.intersectObjects(world.children, true).find(h => h.object.isMesh && h.object.visible && !(h.object.material && h.object.material.transparent));
+    return h && h.object.userData.dragId === "dining"; };
+  const onFloor = e => { rc.setFromCamera(ndc(e), camera); const p = new THREE.Vector3(); return rc.ray.intersectPlane(floor, p) ? p : null; };
+  const save = () => { try { localStorage.setItem("flat60-dining", JSON.stringify(DINING)); } catch (e) {} };
+  cv.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || window.__cmtPinning || !hitDining(e)) return;
+    const p = onFloor(e); if (!p) return;
+    drag = { dx: DINING.x - p.x, dy: DINING.y - p.z, id: e.pointerId }; controls.enabled = false; cv.setPointerCapture(e.pointerId);
+    cv.style.cursor = "grabbing"; e.stopImmediatePropagation();
+  }, true);
+  cv.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return; const p = onFloor(e); if (!p) return;
+    DINING.x = Math.min(3.6, Math.max(0.1, p.x + drag.dx)); DINING.y = Math.min(5.9, Math.max(0.1, p.z + drag.dy));   // stay in the living room / kitchen
+    DINING_GRP.position.set(DINING.x, 0, DINING.y);
+  });
+  const end = e => { if (!drag || e.pointerId !== drag.id) return; drag = null; controls.enabled = true; cv.style.cursor = ""; save(); };
+  cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  cv.addEventListener("dblclick", e => { if (!hitDining(e)) return; DINING.rot = (DINING.rot + Math.PI / 4) % (2 * Math.PI);
+    DINING_GRP.rotation.y = DINING.rot; save(); e.stopImmediatePropagation(); }, true);   // turn instead of re-centring the camera
+}
 /* ---- hover labels ---- */
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = document.getElementById("tip");
 renderer.domElement.addEventListener("mousemove", e => {
@@ -1956,7 +2014,7 @@ renderer.domElement.addEventListener("mousemove", e => {
   const hit = ray.intersectObjects(pickables)[0];
   if (hit) { tip.textContent = hit.object.userData.label; tip.style.display="block"; tip.style.left=(e.clientX+12)+"px"; tip.style.top=(e.clientY+12)+"px"; }
   else tip.style.display="none";
-  renderer.domElement.style.cursor = hit && hit.object.userData.toggleId ? "pointer" : "";
+  renderer.domElement.style.cursor = hit && hit.object.userData.toggleId ? "pointer" : hit && hit.object.userData.dragId ? "grab" : "";
 });
 
 function resize(){ renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); }
