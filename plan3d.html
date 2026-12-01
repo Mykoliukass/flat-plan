@@ -59,7 +59,7 @@
 <details id="tools" open>
   <summary>Tools</summary>
   <div class="grp"><span class="cap">Look</span>
-    <select autocomplete="off" id="preset" title="Preset"><option value="">— custom —</option><option value="moss">Moss fluted + dark wood + terrazzo (default)</option><option value="current">Bottle green + walnut (previous)</option><option value="teal">Teal zellige + reclaimed wood</option><option value="dark">Dark: warm-grey stone, fluted wood, bronze + black WC</option></select>
+    <select autocomplete="off" id="preset" title="Preset"><option value="">— custom —</option><option value="dark">Dark: warm-grey stone, fluted wood, bronze + black WC (default)</option><option value="moss">Moss fluted + dark wood + terrazzo</option><option value="teal">Teal zellige + reclaimed wood</option><option value="current">Bottle green + walnut (previous)</option></select>
     <button id="reset" title="Forget the menu choices saved in this browser and start again from the default look">↺ Reset to default</button>
   </div>
   <div class="grp"><span class="cap">Furniture &amp; kitchen</span>
@@ -112,7 +112,7 @@
 const P = window.PLAN;
 // Menu choices are remembered per browser (localStorage "flat60-*"). Bump DEFAULTS_VER when the default look changes:
 // every browser then forgets its old choices once and opens on the new default.
-const DEFAULTS_VER = "2026-11-28c";       // bumped: Kitchen C became the default
+const DEFAULTS_VER = "2026-12-01";        // bumped: Dark preset became the default
 function forgetChoices() {
   try { Object.keys(localStorage).filter(k => k.startsWith("flat60-") && k !== "flat60-ver").forEach(k => localStorage.removeItem(k)); } catch (e) {}
 }
@@ -636,8 +636,8 @@ MATP_EXTRA.floor_emerald = { physical: true, roughness: 0.2, clearcoat: 1, clear
   // woods: rustic reclaimed oak (teal ref.) and a warm caramel oak (dark ref.)
   WOODS.reclaimed = { name: "Reclaimed oak, rustic (teal ref.)", base: "#8a6a4c", bandL: "176,146,112", bandD: "92,70,50", line: "70,52,36",
                       lineL: "190,164,130", pore: "60,44,30", arches: 3, amp: 16 };
-  WOODS.caramel   = { name: "Warm caramel oak (dark ref.)", base: "#7a4f31", bandL: "160,108,70", bandD: "78,48,28", line: "62,38,22",
-                      lineL: "176,124,84", pore: "52,32,18", arches: 3, amp: 8 };
+  WOODS.caramel   = { name: "Warm caramel oak (dark ref.)", base: "#8c5b38", bandL: "184,124,81", bandD: "90,55,32", line: "71,44,25",   // 15 % lighter (owner, 2026-12-01)
+                      lineL: "202,143,97", pore: "60,37,21", arches: 3, amp: 8 };
   TEX.wood_reclaimed = woodTex(WOODS.reclaimed); TEX.wood_caramel = woodTex(WOODS.caramel);
   { const cv = TEX.wood_reclaimed.t.image, g = cv.getContext("2d"), w = cv.width, h = cv.height;   // weathering, board joints, nail holes, cracks
     for (let i = 0; i < 40; i++) { const x = rnd() * w, y = rnd() * h, r = 20 + rnd() * 90, gr = g.createRadialGradient(x, y, 0, x, y, r);
@@ -1057,7 +1057,7 @@ function applyBake() {
 }
 let BAKE_ENV = 0.55;
 let BAKE_INTENSITY = 1.25 / Math.PI;         // set from lightmap.json (three.js multiplies lightmaps by π)
-const BAKE_VER = "2026-11-30b";               // bump after each re-bake so browsers fetch the new files
+const BAKE_VER = "2026-12-01";                 // bump after each re-bake so browsers fetch the new files
 
 /* ---- export for Blender: open plan3d.html?export-bake locally with `python3 bake/receive_export.py` running ----
    Exports every bake candidate in world coordinates as b0..bN (same order applyBake uses), plain colours only
@@ -1508,12 +1508,16 @@ function build() {
   const items = P.layouts.bathroom[layoutName] || [];
   if (S && layoutName.startsWith("C")) {
     bathroomFinishes(WH);
-    // recessed warm downlights in the bathroom ceiling
+    // recessed warm downlights in the bathroom ceiling (2700 K since 2026-12-01)
     [[4.32, 6.25], [5.15, 6.95], [6.09, 6.40]].forEach(([lx, ly]) => {
-      const d = new THREE.Mesh(new THREE.CircleGeometry(0.045, 24), new THREE.MeshBasicMaterial({color: new THREE.Color(3, 2.6, 2.1)}));
+      const d = new THREE.Mesh(new THREE.CircleGeometry(0.045, 24), new THREE.MeshBasicMaterial({color: new THREE.Color(3, 2.2, 1.35)}));
       d.rotation.x = Math.PI / 2; d.position.set(lx, H - 0.002, ly); world.add(d);
-      if (!BAKE_ON || CUT_ON) { const L = new THREE.PointLight(lin(0xffe2c2), 0.55, 4.5, 2); L.position.set(lx, H - 0.08, ly); world.add(L); }
+      if (!BAKE_ON || CUT_ON) { const L = new THREE.PointLight(lin(0xffcf9a), 0.55, 4.5, 2); L.position.set(lx, H - 0.08, ly); world.add(L); }
     });
+    // warm LED strip in a ceiling slot above the bath, washing light down the long bath wall (owner, 2026-12-01; baked in Blender)
+    { const slot = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 1.70), new THREE.MeshBasicMaterial({color: new THREE.Color(3.2, 2.2, 1.2)}));
+      slot.rotation.x = Math.PI / 2; slot.position.set(6.43, H - 0.003, 6.50); slot.userData.label = "warm LED strip in a ceiling slot (2700 K)"; world.add(slot); pickables.push(slot);
+      if (!BAKE_ON || CUT_ON) [5.9, 6.5, 7.1].forEach(ly => { const L = new THREE.PointLight(lin(0xffb877), 0.28, 2.2, 2); L.position.set(6.40, H - 0.15, ly); world.add(L); }); }
   }
   items.forEach(it => addItem(it, WH));
   addFurniture(); addKitchen(WH);
@@ -1920,11 +1924,11 @@ document.getElementById("preset").onchange = e => {
   fs2.onchange = () => { FURN_SOFA = fs2.checked; try { localStorage.setItem("flat60-fsofa", fs2.checked ? "on" : "off"); } catch (e) {} build(); };
   kt.onchange = () => { KITCHEN = kt.value; try { localStorage.setItem("flat60-kitchen", kt.value); } catch (e) {} build(); }; }
 document.getElementById("reset").onclick = () => { forgetChoices(); location.reload(); };
-// Default look (owner, 2026-11-28): the moss preset, unless this browser already has its own menu choices saved
+// Default look (owner, 2026-12-01): the Dark preset (warm-grey stone, caramel oak), unless this browser has its own choices saved
 { let saved = false;
   try { saved = ["wood", "floor", "green", "bigtile", "bathside", "tilelayout"].some(k => localStorage.getItem("flat60-" + k)); } catch (e) {}
   const ps = document.getElementById("preset");
-  if (!saved) { HOLD = true; Object.entries(PRESETS.moss).forEach(([id, v]) => { const el = document.getElementById(id); el.value = v; el.onchange(); }); HOLD = false; }
+  if (!saved) { HOLD = true; Object.entries(PRESETS.dark).forEach(([id, v]) => { const el = document.getElementById(id); el.value = v; el.onchange(); }); HOLD = false; }
 }
 /* ---- click to open / close ---- */
 { const cv = renderer.domElement; let down = null;

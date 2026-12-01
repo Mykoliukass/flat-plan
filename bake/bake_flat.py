@@ -200,11 +200,15 @@ door.data.materials.append(new_mat("entrance_door", (0.35, 0.27, 0.20), 0.6))
 bpy.ops.mesh.primitive_plane_add(size=1, location=b(3.28, -2.6, CEIL + 0.3))  # balcony above (neighbour's slab) shades a bit
 over = bpy.context.active_object; over.scale = (7.6, 1.6, 1)
 over.data.materials.append(new_mat("slab_above", (0.6, 0.6, 0.6), 0.9))
+WARM = (1.0, 0.70, 0.42)                                                # ≈2700 K (owner wants warm bathroom light, 2026-12-01)
 for (lx, ly) in [(4.32, 6.25), (5.15, 6.95), (6.09, 6.40)]:
-    ld = bpy.data.lights.new("downlight", type="SPOT"); ld.energy = 55; ld.color = (1.0, 0.80, 0.60)
+    ld = bpy.data.lights.new("downlight", type="SPOT"); ld.energy = 55; ld.color = WARM
     ld.spot_size = 2.0; ld.spot_blend = 0.55; ld.shadow_soft_size = 0.03
     lo_ = bpy.data.objects.new("downlight", ld); lo_.location = b(lx, ly, CEIL - 0.03); col.objects.link(lo_)
-la = bpy.data.lights.new("vanity_led", type="AREA"); la.energy = 8; la.color = (1.0, 0.72, 0.45)
+cove = bpy.data.lights.new("bath_led_strip", type="AREA"); cove.energy = 28; cove.color = (1.0, 0.66, 0.38)   # LED slot above the bath
+cove.shape = "RECTANGLE"; cove.size = 0.03; cove.size_y = 1.70
+lo_ = bpy.data.objects.new("bath_led_strip", cove); lo_.location = b(6.43, 6.50, CEIL - 0.01); col.objects.link(lo_)
+la = bpy.data.lights.new("vanity_led", type="AREA"); la.energy = 8; la.color = (1.0, 0.68, 0.40)
 la.shape = "RECTANGLE"; la.size = 0.82; la.size_y = 0.02
 lo_ = bpy.data.objects.new("vanity_led", la); lo_.location = b(4.32, 6.005, 0.015); lo_.rotation_euler = (math.pi, 0, 0)
 col.objects.link(lo_)
