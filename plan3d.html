@@ -105,8 +105,7 @@
   </div>
 </details>
 <button id="toolsbtn" title="Show all menus">☰ Tools</button>
-<div id="walkbar"><span>🚶 <b>W A S D</b> / arrows to walk · drag to look · click a door to open it · Shift = faster</span>
-  <label>Eyes at <select id="walkeye"><option>1.50</option><option selected>1.60</option><option>1.70</option><option>1.80</option></select> m</label>
+<div id="walkbar"><span>🚶 <b>Arrows</b> walk · <b>W A S D</b> look around (or drag) · click a door to open it · Shift = faster · eyes at 1.75 m</span>
   <button id="walkexit">Exit walk (Esc)</button></div>
 <div id="walkpad"><span></span><button data-k="f">▲</button><span></span><button data-k="l">◀</button><button data-k="b">▼</button><button data-k="r">▶</button></div>
 <div id="tip"></div>
@@ -1960,10 +1959,10 @@ document.getElementById("reset").onclick = () => { forgetChoices(); location.rel
   });
 }
 /* ================= WALK MODE (owner, 2026-12-03): first-person at eye height, to feel the dimensions =================
-   Keys W A S D / arrows (or the on-screen pad), drag to look, click doors to open them. Walls, furniture and closed doors
+   Arrow keys (or the on-screen pad) walk, W A S D or dragging turns the head, eyes fixed at 1.75 m, click doors to open them. Walls, furniture and closed doors
    stop you (simple rays at knee and chest height). A plain ceiling is shown while walking (unless the section cut is on). */
 let WALK = null;
-const walkKeys = { f: 0, b: 0, l: 0, r: 0, fast: 0 };
+const walkKeys = { f: 0, b: 0, l: 0, r: 0, lu: 0, ld: 0, ll: 0, lr: 0, fast: 0 }, WALK_EYE = 1.75;   // eyes at 1.75 m (owner)
 let walkSolids = [], walkWorld = null;
 function walkCeiling() {
   const H = Math.max(2.3, parseFloat(document.getElementById("ceil").value) || 2.7);
@@ -1972,7 +1971,7 @@ function walkCeiling() {
 }
 function startWalk() {
   if (WALK) return;
-  WALK = { pos: camera.position.clone(), target: controls.target.clone(), fov: camera.fov, yaw: 0, pitch: 0, eye: +document.getElementById("walkeye").value };
+  WALK = { pos: camera.position.clone(), target: controls.target.clone(), fov: camera.fov, yaw: 0, pitch: 0, eye: WALK_EYE };
   camera.rotation.order = "YXZ"; camera.fov = 72; camera.updateProjectionMatrix();
   camera.position.set(2.9, WALK.eye, 7.45); WALK.yaw = 0; WALK.pitch = -0.05;     // just inside the entrance door, looking into the flat
   if (!document.getElementById("cut").checked) { WALK.ceil = walkCeiling(); scene.add(WALK.ceil); }
@@ -1996,6 +1995,9 @@ function walkBlocked(from, dir, dist) {
   return false;
 }
 function stepWalk(dt) {
+  const turn = (walkKeys.fast ? 2.4 : 1.6) * dt;                         // W A S D turn the head
+  WALK.yaw += (walkKeys.ll - walkKeys.lr) * turn;
+  WALK.pitch = Math.max(-1.3, Math.min(1.3, WALK.pitch + (walkKeys.lu - walkKeys.ld) * turn * 0.7));
   const v = (walkKeys.fast ? 2.4 : 1.2) * dt;
   const fw = (walkKeys.f - walkKeys.b), sd = (walkKeys.r - walkKeys.l);
   if (fw || sd) {
@@ -2010,8 +2012,7 @@ function stepWalk(dt) {
 }
 document.getElementById("walkbtn").onclick = startWalk;
 document.getElementById("walkexit").onclick = stopWalk;
-document.getElementById("walkeye").onchange = e => { if (WALK) WALK.eye = +e.target.value; e.target.blur(); };
-{ const map = { KeyW: "f", ArrowUp: "f", KeyS: "b", ArrowDown: "b", KeyA: "l", ArrowLeft: "l", KeyD: "r", ArrowRight: "r" };
+{ const map = { ArrowUp: "f", ArrowDown: "b", ArrowLeft: "l", ArrowRight: "r", KeyW: "lu", KeyS: "ld", KeyA: "ll", KeyD: "lr" };   // arrows walk, WASD look (owner)
   const key = (e, on) => {
     if (!WALK || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     if (e.key === "Shift") walkKeys.fast = on;
