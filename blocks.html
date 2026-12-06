@@ -192,7 +192,9 @@ function kitchenBlocks(which) {
   if (which === "B") {
     S(0, 0.6, TH, "blind corner", BASE); S(0.6, 1.05, TH, "dishwasher", BASE); S(1.05, 1.5, TH, "sink", BASE);
     S(1.5, 2.095, 1.9, "fridge (stainless)", APP); S(1.5, 2.095, TALL - 1.92, "cab above fridge", T, 1.92);   // comment #18
-    S(0, 0.62, 0.62, "appliance garage", T, TH, 0.4); S(0, 1.5, TALL - 1.55, "wall cab", UP, 1.55, 0.35);
+    // comment #20: no appliance garage; microwave 59.5 × 34.7 × 38.8 built into the wall cabinets right of the corner
+    S(0, 0.35, TALL - 1.55, "wall cab", UP, 1.55, 0.35); S(0.35, 0.945, 0.388, "microwave", DARK, 1.55, 0.35);
+    S(0.35, 0.945, TALL - 1.942, "cab above microwave", UP, 1.942, 0.35); S(0.945, 1.5, TALL - 1.55, "wall cab", UP, 1.55, 0.35);
     W(4.805, Y0, TH, "corner drawers", BASE); W(4.205, 4.805, TH, "oven + hob", BASE); W(3.605, 4.205, TH, "drawers", BASE);
     // comments #15/#16 (2026-12-06): wall cabs to the ceiling from 1.55, meeting the kitchen-wall ones (no corner gap); bar to x 2.225
     W(4.805, 5.655, TALL - 1.55, "wall cab", UP, 1.55, 0.35); W(4.205, 4.805, TALL - 1.62, "wall cab", UP, 1.62, 0.35);

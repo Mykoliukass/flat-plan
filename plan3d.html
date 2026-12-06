@@ -73,7 +73,7 @@
     <label class="inline"><input autocomplete="off" id="fsofa" type="checkbox" checked> Sofa + coffee table</label>
     <select autocomplete="off" id="kitchen" title="Kitchen layout (no colours yet)">
       <option value="none">Kitchen: none</option>
-      <option value="B">Kitchen B — fridge by the stub wall, appliance garage, bar</option>
+      <option value="B">Kitchen B — fridge by the stub wall, microwave in the wall cabinets, bar</option>
       <option value="C" selected>Kitchen C — whole wall tall, sink on the side (default)</option>
     </select>
     <select autocomplete="off" id="barstyle" title="Bar style (kitchen B)">
@@ -1250,8 +1250,8 @@ function addKitchen(WH) {
   const Lf = 0, Rf = -180;                                          // south-run leaves: hinge on the west / east edge
   if (KITCHEN === "B") {
     // Kitchen B v2 (owner, 2026-11-30): fridge in the tall column by the stub wall (where the oven tower was), sink stays at
-    // the water point, the worktop runs into the corner where an APPLIANCE GARAGE sits on it (doors swing out and slide back
-    // into the sides; microwave, coffee machine, toaster stay plugged in). Oven under the hob on the west wall.
+    // the water point, the worktop runs into the corner (the appliance garage that sat there was removed 2026-12-06, comment #20;
+    // the microwave is now built into the wall cabinets). Oven under the hob on the west wall.
     // A 1 m bar comes off the end of the west run, stools on the sofa side ("Bar" menu: 3 styles).
     const GD = 0.40, GX1 = 0.62, GZ0 = TH, GZ1 = 1.52, YG = 6.005 - GD;
     // --- kitchen wall: blind corner | dishwasher 45 | sink 45 | fridge 60 (tall column)
@@ -1268,24 +1268,15 @@ function addKitchen(WH) {
     cyl(1.275, 5.80, 0.32, 0.62, 0.025, 0xd5d5d0, "sink trap (water + drain right behind: the existing pipes)");
     leaf("kb:sink", 1.052, Y0 - 0.011, 0.12, TH - 0.06, 0.444, Lf, 95, F, "sink cabinet 45", -1);
     sink(1.275, Y0 + 0.30, true, 0.40);
-    // appliance garage on the worktop in the corner
-    box(0, 6.005 - t, GX1, t, GZ0, GZ1, IN, null); box(0, YG, t, GD, GZ0, GZ1, F, null); box(GX1 - t, YG, t, GD, GZ0, GZ1, F, null);
-    box(0, YG, GX1, GD, GZ1 - t, GZ1, F, "appliance garage"); box(t, YG + 0.02, GX1 - 2 * t, GD - 0.04, 1.205, 1.22, IN, "shelf");
-    box(0.26, 6.005 - t - 0.012, 0.16, 0.012, 1.02, 1.07, 0xf4f4f2, "sockets (appliances stay plugged in)");
-    box(0.05, YG + 0.08, 0.27, 0.17, GZ0, GZ0 + 0.19, 0xb8bbbf, "toaster");
-    box(0.37, YG + 0.04, 0.20, 0.32, GZ0, GZ0 + 0.30, BLK, "coffee machine");
-    box(0.07, YG + 0.04, 0.48, 0.33, 1.235, 1.495, BLK, "microwave (hidden in the appliance garage)");
-    box(0.11, YG + 0.035, 0.30, 0.006, 1.27, 1.46, 0x39434b, null);
-    const pocket = (hx, dir) => {                                    // door: swings out 90°, then slides back into the side pocket
-      const g = new THREE.Group(); world.add(g); const W = GX1 / 2 - 0.006, Hh = GZ1 - GZ0 - 0.012;
-      const geo = new THREE.BoxGeometry(W, Hh, 0.018), m = new THREE.Mesh(geo, mat(F)); m.position.set(W / 2, Hh / 2, 0); g.add(m);
-      const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color: 0x6b6b66})); e.position.copy(m.position); g.add(e);
-      makeClickable(g, "kb:garage", "appliance garage — doors swing out and slide back into the sides");
-      const r0 = dir > 0 ? 0 : Math.PI;
-      registerMover("kb:garage", k => { const a = Math.min(1, k * 2), sl = Math.max(0, k * 2 - 1);
-        g.rotation.y = r0 + (Math.PI / 2 - r0) * a; g.position.set(hx + dir * 0.03 * a, GZ0 + 0.006, YG - 0.011 + sl * (GD - 0.05)); }); };
-    pocket(0.004, 1); pocket(GX1 - 0.004, -1);
-    sUp(0, 1.5, GZ1 + 0.03, TALL, "wall cabinets up to the ceiling");
+    // comment #20 + owner (2026-12-06): appliance garage removed — the corner worktop is free. The microwave (59.5 × 34.7 × 38.8,
+    // owner's model) is built into the wall cabinets just right of the corner, bottom in line with the cabinets (1.55)
+    const MZ0 = GZ1 + 0.03, MX0 = 0.35, MW = 0.595, MD = 0.347, MH = 0.388;
+    sUp(0, MX0, MZ0, TALL, "wall cabinet (corner)");
+    box(MX0, 6.005 - 0.35, MW + 0.005, 0.35, MZ0 + MH + 0.004, TALL, F, "cabinet above the microwave");
+    box(MX0 + 0.0025, 6.005 - MD - 0.005, MW, MD, MZ0, MZ0 + MH, BLK, "built-in microwave 59.5 × 34.7 × 38.8 cm");
+    box(MX0 + 0.04, 6.005 - MD - 0.007, 0.38, 0.003, MZ0 + 0.05, MZ0 + MH - 0.06, 0x39434b, null);          // door glass
+    box(MX0 + 0.47, 6.005 - MD - 0.007, 0.09, 0.003, MZ0 + 0.10, MZ0 + MH - 0.10, 0x2a2e33, null);          // control strip
+    sUp(MX0 + MW + 0.005, 1.5, MZ0, TALL, "wall cabinets up to the ceiling");
     // fridge 60 in the tall column — comment #18 (2026-12-06): NOT hidden behind a cabinet door any more: a stainless fridge
     // standing on its own feet (like Kitchen C), hinge on the stub-wall side so it opens towards the worktop; cabinet above stays
     const fx0 = 1.5, fx1 = 2.095, FH = 1.90;
@@ -1357,7 +1348,7 @@ function addKitchen(WH) {
     hollowS(0, 0.6, 0.10, TALL, [0.52, 0.92, 1.32, 1.72, 2.12]);
     leaf("kc:pantry", 0.6, Y0 - 0.011, 0.12, TALL - 0.01, 0.594, Rf, -270, F, "tall pantry (shelves) — opens in front of the side run, so close the drawers there first", 1);
     box(0.6, Y0, 0.6, Dp, 0.10, 1.80, F, "tall unit: oven + microwave tower");
-    sFr(0.6, 1.2, 0.80, 1.40, BLK, "built-in oven 60 (eye level)"); KH(sFr, 0.6, 1.2, 1.34); sFr(0.6, 1.2, 1.42, 1.78, BLK, "built-in microwave 38");
+    sFr(0.6, 1.2, 0.80, 1.40, BLK, "built-in oven 60 (eye level)"); KH(sFr, 0.6, 1.2, 1.34); sFr(0.6, 1.2, 1.41, 1.798, BLK, "built-in microwave 59.5 × 34.7 × 38.8 cm");
     drawer("kc:towerDrawer", "S", 0.6, 1.2, 0.12, 0.78, "deep drawer under the oven");
     hollowS(0.6, 1.2, 1.80, TALL, [2.25]);
     flap("kc:towerTop", 0.602, 1.198, 1.82, TALL - 0.01, "top cabinet (lift-up flap)");
