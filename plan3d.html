@@ -1281,13 +1281,14 @@ function addKitchen(WH) {
     sink(1.20, Y0 + 0.30, true, 0.50);
     // comment #20 + owner (2026-12-06): appliance garage removed — the corner worktop is free. The microwave (59.5 × 34.7 × 38.8,
     // owner's model) is built into the wall cabinets just right of the corner, bottom in line with the cabinets (1.55)
-    const MZ0 = GZ1 + 0.03, MX0 = 0.35, MW = 0.595, MD = 0.347, MH = 0.388;
-    sUp(0, MX0, MZ0, TALL, "wall cabinet (corner)");
+    // owner 2026-12-06 (later): microwave moved to the wall cabinet above the sink (x 0.9–1.5, centred on the sink)
+    const MZ0 = GZ1 + 0.03, MX0 = 0.9, MW = 0.595, MD = 0.347, MH = 0.388;
+    sUp(0, MX0, MZ0, TALL, "wall cabinets (corner)");
     box(MX0, 6.005 - 0.35, MW + 0.005, 0.35, MZ0 + MH + 0.004, TALL, F, "cabinet above the microwave");
     box(MX0 + 0.0025, 6.005 - MD - 0.005, MW, MD, MZ0, MZ0 + MH, BLK, "built-in microwave 59.5 × 34.7 × 38.8 cm");
     box(MX0 + 0.04, 6.005 - MD - 0.007, 0.38, 0.003, MZ0 + 0.05, MZ0 + MH - 0.06, 0x39434b, null);          // door glass
     box(MX0 + 0.47, 6.005 - MD - 0.007, 0.09, 0.003, MZ0 + 0.10, MZ0 + MH - 0.10, 0x2a2e33, null);          // control strip
-    sUp(MX0 + MW + 0.005, 1.5, MZ0, TALL, "wall cabinets up to the ceiling");
+    if (MX0 + MW + 0.005 < 1.499) sUp(MX0 + MW + 0.005, 1.5, MZ0, TALL, "wall cabinets up to the ceiling");
     // fridge 60 in the tall column — comment #18 (2026-12-06): NOT hidden behind a cabinet door any more: a stainless fridge
     // standing on its own feet (like Kitchen C), hinge on the stub-wall side so it opens towards the worktop; cabinet above stays
     const fx0 = 1.5, fx1 = 2.095, FH = 1.90;
