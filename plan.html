@@ -23,6 +23,7 @@
   <a href="sketch.html">✏️ Sketch on the plan</a>
   <label>Original overlay <input id="ov" type="range" min="0" max="100" value="0"></label>
   <label><input id="g" type="checkbox" checked> 0.5 m grid</label>
+  <label><input id="fu" type="checkbox" checked> Furniture + kitchen B</label>
   <label>Bathroom <select id="bath"></select></label>
   <label style="color:#e0218a;font-weight:600"><input id="mk" type="checkbox"> Mark mode</label>
   <label>Label for next click <input id="lbl" type="text" value="WC drain" style="width:160px"></label>
@@ -32,8 +33,8 @@
 </header>
 <svg id="plan" xmlns="http://www.w3.org/2000/svg"></svg>
 
-<script src="plan-data.js?v=2026-11-28"></script>
-<script src="plan-render.js?v=2026-12-06"></script>
+<script src="plan-data.js?v=2026-12-06b"></script>
+<script src="plan-render.js?v=2026-12-06b"></script>
 <script>
 /* ================= DATA MODEL (all metres) =================
    Origin (0,0) = inner top-left corner of room 60-1 (living room).
@@ -44,6 +45,7 @@ const svg=document.getElementById("plan");
 svg.setAttribute("viewBox",`${VB.x} ${VB.y} ${VB.w} ${VB.h}`);
 function draw(){
   drawPlan(svg, { grid: document.getElementById("g").checked, bath: document.getElementById("bath").value,
+                  furniture: document.getElementById("fu").checked,
                   overlay: document.getElementById("ov").value/100, marks: PLAN.marks, onMarks: renderList });
 }
 {const s=document.getElementById("bath");
@@ -84,6 +86,8 @@ document.getElementById("copy").onclick=()=>{
 };
 document.getElementById("ov").oninput=draw;
 document.getElementById("g").onchange=draw;
+{const f=document.getElementById("fu"); try{const v=localStorage.getItem("flat60-2dfurn"); if(v) f.checked=v==="on";}catch(e){}
+ f.onchange=()=>{try{localStorage.setItem("flat60-2dfurn",f.checked?"on":"off");}catch(e){} draw();};}
 draw();
 </script>
 <script>window.COMMENTS_PAGE = "2d";</script>

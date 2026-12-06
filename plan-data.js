@@ -157,17 +157,48 @@ window.PLAN = {
     },
   },
 
+  /* Furniture + Kitchen B (default) for the 2D plan — same sizes/positions as plan3d.html addFurniture() / addKitchen("B")
+     (bar in the default "fluted" style). Drawn by drawFurniture() in plan-render.js. Owner 2026-12-06. */
+  furniture: [
+    // living room
+    { k:"sofa",   x:0.02, y:0.01, w:0.92, h:2.20, label:"sofa 220" },
+    { k:"ctable", cx:1.82, cy:1.11, label:"coffee table" },
+    // bedroom
+    { k:"bed",    x:3.85, y:0.69, w:2.12, h:1.72, label:"bed 160×200" },
+    { k:"unit",   x:3.85, y:0.23, w:0.40, h:0.45, label:"stand", small:true },
+    { k:"unit",   x:3.85, y:2.42, w:0.40, h:0.45, label:"stand", small:true },
+    // kitchen B — wall cabinets first (dashed, 35 deep), base units drawn over them
+    { k:"upper",  x:0,    y:5.655, w:1.50, h:0.35 },
+    { k:"upper",  x:0,    y:3.605, w:0.35, h:2.05 },
+    { k:"poly",   pts:[[0,5.105],[0.62,5.105],[0.62,5.405],[0.90,5.405],[0.90,6.005],[0,6.005]], at:[0.33,5.62], label:"corner cab" },
+    { k:"unit",   x:0.90, y:5.405, w:0.60, h:0.60 },
+    { k:"sink",   x:0.95, y:5.495, w:0.50, h:0.42, label:"sink" },
+    { k:"note",   x:1.20, y:5.37,  label:"microwave above" },
+    { k:"unit",   x:1.50, y:5.405, w:0.595,h:0.60, label:"fridge", fill:"#dfe1e3" },
+    { k:"unit",   x:0,    y:4.505, w:0.62, h:0.60 },
+    { k:"hob",    x:0.045,y:4.515, w:0.51, h:0.58, label:"hob / oven" },
+    { k:"unit",   x:0,    y:4.055, w:0.62, h:0.45, label:"DW", small:true },
+    { k:"unit",   x:0,    y:3.605, w:0.62, h:0.45, label:"drawers", small:true },
+    // bar: 70 deep top, 40-deep cabinets underneath (doors to the kitchen), fluted walnut support at the end, 4 stools
+    { k:"unit",   x:0,    y:2.905, w:2.225,h:0.70, label:"", fill:"#efece6" },
+    { k:"upper",  x:0.62, y:3.005, w:1.485,h:0.40 },
+    { k:"unit",   x:2.125,y:2.945, w:0.10, h:0.62, label:"", fill:"#6b4a33" },
+    { k:"note",   x:1.30, y:3.24,  label:"bar 2.23 × 0.70 · cabinets under" },
+    { k:"stool",  cx:1.05, cy:2.785 }, { k:"stool", cx:1.55, cy:2.785 },
+    { k:"stool",  cx:1.05, cy:3.705 }, { k:"stool", cx:1.55, cy:3.705 },
+  ],
+
   rooms: [
-    { id:"60-1", name:"Living / kitchen / hall", area:28.57, at:[1.85,3.0] },
+    { id:"60-1", name:"Living / kitchen / hall", area:28.57, at:[1.85,3.0], atFurn:[1.95,2.12] },
     { id:"60-2", name:"Bedroom",                 area:14.41, at:[5.18,2.9] },
     { id:"60-3", name:"Bathroom",                area: 5.32, at:[4.38,6.48], small:true },
   ],
 
   // Dimension labels (measured on site 2026-11-22 where available): [x, y, text, rotateDeg]
   dims: [
-    [1.86,0.25,"3.72",0],[5.17,0.25,"2.64",0],[0.25,3.0,"6.005",-90],
+    [1.86,0.25,"3.72",0],[5.17,0.25,"2.64",0],[0.25,3.0,"6.005",-90,"furn"],
     [3.55,4.6,"7.88",-90],[6.34,3.2,"5.45",-90],[5.17,5.85,"2.635",0,"bath"],
-    [6.34,6.5,"1.805",-90,"bath"],[4.04,6.6,"2.29",-90,"bath"],[1.05,5.85,"2.095",0],
+    [6.34,6.5,"1.805",-90,"bath"],[4.04,6.6,"2.29",-90,"bath"],[1.05,5.85,"2.095",0,"furn"],
     [1.2,6.4,"1.985",0],[2.4,7.75,"2.67",0],[3.1,-1.70,"7.13",0],
   ],
 

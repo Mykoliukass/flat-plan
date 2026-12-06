@@ -62,15 +62,17 @@ function drawPlan(target, opt={}){
     el("text",{x:m.x+0.13,y:m.y+0.06,style:"font-size:0.18px;font-weight:600;fill:#e0218a"}).textContent=`${i+1} ${m.label}`;
   });
   drawLayout(layout);
+  if(opt.furniture) drawFurniture(PLAN.furniture||[]);
   // Shaft walls are fixed structure: draw them last, thick, so no design item can hide them
   PLAN.shafts.forEach(s=>el("polygon",{points:s.map(p=>p.join(",")).join(" "),fill:"none",stroke:"var(--wall)","stroke-width":0.07,"stroke-linejoin":"miter"}));
   if(opt.onMarks) opt.onMarks();
   PLAN.rooms.forEach(r=>{
     const sm=r.small?"font-size:0.18px":"", sa=r.small?"font-size:0.11px":"";
-    el("text",{x:r.at[0],y:r.at[1],class:"rname","text-anchor":"middle",style:sm}).textContent=r.id;
-    el("text",{x:r.at[0],y:r.at[1]+(r.small?0.17:0.3),class:"rarea","text-anchor":"middle",style:sa}).textContent=`${r.name} · ${r.area} m²`;});
+    const at=(opt.furniture&&r.atFurn)||r.at;
+    el("text",{x:at[0],y:at[1],class:"rname","text-anchor":"middle",style:sm}).textContent=r.id;
+    el("text",{x:at[0],y:at[1]+(r.small?0.17:0.3),class:"rarea","text-anchor":"middle",style:sa}).textContent=`${r.name} · ${r.area} m²`;});
   const bathBusy=layout.length>0;
-  PLAN.dims.filter(d=>!(d[4]==="bath"&&bathBusy)).forEach(([x,y,t,rot])=>el("text",{x,y,class:"dim","text-anchor":"middle",transform:rot?`rotate(${rot} ${x} ${y})`:""}).textContent=t);
+  PLAN.dims.filter(d=>!(d[4]==="bath"&&bathBusy)&&!(d[4]==="furn"&&opt.furniture)).forEach(([x,y,t,rot])=>el("text",{x,y,class:"dim","text-anchor":"middle",transform:rot?`rotate(${rot} ${x} ${y})`:""}).textContent=t);
   const o=PLAN.overlay, op=opt.overlay||0;
   if(op>0) el("image",{href:o.href,x:o.x,y:o.y,width:o.w,height:o.h,opacity:op,preserveAspectRatio:"none"});
 }
@@ -106,5 +108,42 @@ function drawLayout(items){
       lbl(cx,y+0.3,it.label,0.11);}
     else if(k==="bath"){el("rect",{x:x+0.07,y:y+0.07,width:w-0.14,height:h-0.14,rx:0.25,...F});lbl(cx,cy+0.04,it.label);}
     else if(k==="washer"){el("circle",{cx,cy,r:Math.min(w,h)*0.33,...F});lbl(cx,cy+0.04,it.label,0.09);}
+  });
+}
+/* ===== Furniture + kitchen (PLAN.furniture) ===== */
+function drawFurniture(items){
+  const ST={stroke:"#5b5b55","stroke-width":0.015};
+  const lbl=(x,y,t,size=0.10)=>el("text",{x,y,"text-anchor":"middle",style:`font-size:${size}px;fill:#5b5b55`}).textContent=t;
+  // smooth closed curve through points (Catmull-Rom → cubic Bézier)
+  const smooth=p=>{const n=p.length;let d=`M${p[0][0]} ${p[0][1]}`;
+    for(let i=0;i<n;i++){const a=p[(i-1+n)%n],b=p[i],c=p[(i+1)%n],e=p[(i+2)%n];
+      d+=` C${b[0]+(c[0]-a[0])/6} ${b[1]+(c[1]-a[1])/6} ${c[0]-(e[0]-b[0])/6} ${c[1]-(e[1]-b[1])/6} ${c[0]} ${c[1]}`;}
+    return d+"Z";};
+  items.forEach(it=>{
+    const {k,x,y,w,h}=it, cx=x+(w||0)/2, cy=y+(h||0)/2;
+    if(k==="unit"){el("rect",{x,y,width:w,height:h,fill:it.fill||"#f3f1ec",...ST});if(it.label)lbl(cx,cy+0.035,it.label,it.small?0.085:0.10);return;}
+    if(k==="upper"){el("rect",{x,y,width:w,height:h,fill:"none",stroke:"#5b5b55","stroke-width":0.012,"stroke-dasharray":"0.04 0.03"});return;}
+    if(k==="poly"){el("polygon",{points:it.pts.map(p=>p.join(",")).join(" "),fill:"#f3f1ec",...ST});if(it.label)lbl(it.at[0],it.at[1],it.label);return;}
+    if(k==="note"){lbl(x,y,it.label,0.085);return;}
+    if(k==="sink"){el("rect",{x,y,width:w,height:h,rx:0.03,fill:"#e4e6e8",...ST});
+      el("rect",{x:x+0.04,y:y+0.04,width:w-0.08,height:h-0.08,rx:0.04,fill:"#fff",...ST});lbl(cx,cy+0.035,it.label,0.09);return;}
+    if(k==="hob"){el("rect",{x,y,width:w,height:h,rx:0.02,fill:"#2a2b2e",stroke:"#2a2b2e","stroke-width":0.01});
+      [[-1,-1,0.09],[1,-1,0.07],[-1,1,0.07],[1,1,0.09]].forEach(([i,j,r])=>el("circle",{cx:cx+i*w/4.4,cy:cy+j*h/4.4,r,fill:"none",stroke:"#8a8a84","stroke-width":0.01}));
+      el("text",{x:cx+0.36,y:cy,"text-anchor":"middle",transform:`rotate(-90 ${cx+0.36} ${cy})`,style:"font-size:0.085px;fill:#5b5b55"}).textContent=it.label;return;}
+    if(k==="stool"){el("circle",{cx:it.cx,cy:it.cy,r:0.19,fill:"#fff",...ST});return;}
+    if(k==="sofa"){const g="#dbe8df";
+      el("rect",{x,y,width:w,height:h,rx:0.04,fill:g,...ST});
+      el("rect",{x,y,width:0.22,height:h,fill:"#c6dccd",...ST});                         // back (against the west wall)
+      el("rect",{x,y,width:w,height:0.17,fill:"#c6dccd",...ST}); el("rect",{x,y:y+h-0.17,width:w,height:0.17,fill:"#c6dccd",...ST});
+      el("line",{x1:x+0.22,y1:cy,x2:x+w,y2:cy,...ST});
+      el("text",{x:cx+0.12,y:cy+0.45,"text-anchor":"middle",transform:`rotate(-90 ${cx+0.12} ${cy+0.45})`,style:"font-size:0.11px;fill:#5b5b55"}).textContent=it.label;return;}
+    if(k==="ctable"){const T=[[-0.40,-0.62],[-0.44,-0.10],[-0.30,0.42],[0.05,0.63],[0.38,0.40],[0.30,-0.05],[0.10,-0.45],[-0.15,-0.64]];
+      el("path",{d:smooth(T.map(([a,b])=>[it.cx+a,it.cy-b])),fill:"#e6f2ef",stroke:"#3f8a7f","stroke-width":0.015});
+      lbl(it.cx-0.03,it.cy+0.03,it.label,0.09);return;}
+    if(k==="bed"){el("rect",{x,y,width:w,height:h,fill:"#f3f1ec",...ST});
+      el("rect",{x,y,width:0.07,height:h,fill:"#c9bdac",...ST});                          // headboard
+      [0,1].forEach(i=>el("rect",{x:x+0.13,y:y+0.10+i*(h-0.2)/2+0.02,width:0.34,height:(h-0.2)/2-0.04,rx:0.05,fill:"#fff",...ST}));
+      el("line",{x1:x+0.62,y1:y,x2:x+0.62,y2:y+h,...ST});                                 // duvet edge
+      lbl(x+1.35,cy+0.04,it.label,0.12);return;}
   });
 }

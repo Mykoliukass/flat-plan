@@ -73,8 +73,8 @@
     <label class="inline"><input autocomplete="off" id="fsofa" type="checkbox" checked> Sofa + coffee table</label>
     <select autocomplete="off" id="kitchen" title="Kitchen layout (no colours yet)">
       <option value="none">Kitchen: none</option>
-      <option value="B">Kitchen B — fridge by the stub wall, microwave in the wall cabinets, bar</option>
-      <option value="C" selected>Kitchen C — whole wall tall, sink on the side (default)</option>
+      <option value="B" selected>Kitchen B — fridge by the stub wall, corner cabinet, bar with cabinets (default)</option>
+      <option value="C">Kitchen C — whole wall tall, sink on the side</option>
     </select>
     <select autocomplete="off" id="barstyle" title="Bar style (kitchen B)">
       <option value="fluted">Bar: fluted wood support + light top</option>
@@ -115,7 +115,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
-<script src="plan-data.js?v=2026-11-28"></script>
+<script src="plan-data.js?v=2026-12-06b"></script>
 <script>
 /* Plan coordinates (x east, y south, metres) map to three.js as  x → x,  y → z,  height → y. */
 const P = window.PLAN;
@@ -126,6 +126,9 @@ function forgetChoices() {
   try { Object.keys(localStorage).filter(k => k.startsWith("flat60-") && k !== "flat60-ver").forEach(k => localStorage.removeItem(k)); } catch (e) {}
 }
 try { if (localStorage.getItem("flat60-ver") !== DEFAULTS_VER) { forgetChoices(); localStorage.setItem("flat60-ver", DEFAULTS_VER); } } catch (e) {}
+// owner 2026-12-06: Kitchen B with the fluted bar is the default — forget only the saved kitchen + bar choice once
+// (not every flat60-* key: that would also wipe the Blocks page and the 2D marks)
+try { if (localStorage.getItem("flat60-kdef") !== "B-fluted") { ["flat60-kitchen", "flat60-barstyle"].forEach(k => localStorage.removeItem(k)); localStorage.setItem("flat60-kdef", "B-fluted"); } } catch (e) {}
 const renderer = new THREE.WebGLRenderer({antialias:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.outputEncoding = THREE.sRGBEncoding;
@@ -1100,7 +1103,7 @@ function exportBake() {
 /* ================= FURNITURE + KITCHEN LAYOUTS (owner, 2026-11-28) =================
    Toggled from the Tools panel. Everything here is kept out of the Blender bake list (noBake), so toggling never
    breaks the baked lighting; in Realistic mode these pieces are lit by the room's reflection probe. */
-let FURN_BED = true, FURN_SOFA = true, KITCHEN = "C";
+let FURN_BED = true, FURN_SOFA = true, KITCHEN = "B";
 // Velvet sofa modelled + baked in Blender (bake/make_sofa.py → bake/sofa.glb); box sofa below is the fallback
 const SOFA_VER = "2026-11-28d";
 let SOFA_GLB = null, SOFA_STATE = "";                                // "" → not asked, "loading", "ok", "fail"
