@@ -1286,15 +1286,15 @@ function addKitchen(WH) {
         g.rotation.y = r0 + (Math.PI / 2 - r0) * a; g.position.set(hx + dir * 0.03 * a, GZ0 + 0.006, YG - 0.011 + sl * (GD - 0.05)); }); };
     pocket(0.004, 1); pocket(GX1 - 0.004, -1);
     sUp(0, 1.5, GZ1 + 0.03, TALL, "wall cabinets up to the ceiling");
-    // fridge 60 in the tall column (integrated, hinge on the stub-wall side so it opens towards the worktop)
+    // fridge 60 in the tall column — comment #18 (2026-12-06): NOT hidden behind a cabinet door any more: a stainless fridge
+    // standing on its own feet (like Kitchen C), hinge on the stub-wall side so it opens towards the worktop; cabinet above stays
     const fx0 = 1.5, fx1 = 2.095, FH = 1.90;
-    plinthS(fx0, fx1);
-    hollowS(fx0, fx1, 0.10, FH, [0.55, 0.90, 1.25], F, LINER);
+    hollowS(fx0, fx1, 0.02, FH, [0.55, 0.90, 1.25], ST, LINER);                          // stainless body, white liner
     [0.55, 0.90, 1.25].forEach(z => box(fx0 + t, Y0 + 0.02, fx1 - fx0 - 2 * t, Dp - 0.06, z + t, z + t + 0.004, GLASS, "glass shelf"));
-    box(fx0 + t, Y0 + 0.03, fx1 - fx0 - 2 * t, Dp - 0.08, 0.12, 0.50, 0xe4e6e8, "freezer drawers");
+    box(fx0 + t, Y0 + 0.03, fx1 - fx0 - 2 * t, Dp - 0.08, 0.04, 0.50, 0xe4e6e8, "freezer drawers");
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.01, 0.05), new THREE.MeshBasicMaterial({color: 0xffffff}));
     lamp.position.set((fx0 + fx1) / 2, 1.84, Y0 + 0.30); world.add(lamp);
-    leaf("kb:fridge", fx1 - 0.002, Y0 - 0.011, 0.12, FH - 0.01, fx1 - fx0 - 0.004, Rf, -270, F, "fridge-freezer 60 (integrated, door matches the units)", 1);
+    leaf("kb:fridge", fx1 - 0.002, Y0 - 0.011, 0.03, FH - 0.01, fx1 - fx0 - 0.004, Rf, -270, ST, "fridge-freezer 60×190, stainless (freestanding look, not behind a cabinet door)", 1, 0.9);
     hollowS(fx0, fx1, FH + 0.02, TALL, []);
     flap("kb:fridgeTop", fx0 + 0.002, fx1 - 0.002, FH + 0.04, TALL - 0.01, "cabinet above the fridge (lift-up flap)");
     // --- west wall: corner drawers 60 | oven under the hob 60 | drawers 60 → y 5.405 → 3.605

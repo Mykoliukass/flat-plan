@@ -70,5 +70,11 @@
     "date": "2026-12-06",
     "decision": "Answered: the bar is 55 cm deep.",
     "note": "Top at 90 cm (worktop height). After #15 it is 2.23 m long measured from the window wall, i.e. 1.6 m sticking out past the cabinet fronts."
+  },
+  "18": {
+    "status": "done",
+    "date": "2026-12-06",
+    "decision": "Agreed — the fridge is no longer hidden behind a cabinet door.",
+    "note": "Kitchen B: stainless fridge-freezer 60 × 190 on its own feet with a handle (opens towards the worktop); the cabinet above it stays. Blocks page: fridge + cabinet above as two blocks."
   }
 }

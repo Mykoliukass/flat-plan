@@ -191,7 +191,7 @@ function kitchenBlocks(which) {
   const W = (a, b, h, n, c, z = 0, dp = 0.6) => out.push({ x: r2(dp / 2), y: r2((a + b) / 2), w: dp, d: r2(b - a), h: r2(h), z, rot: 0, c, n, k: which });     // west wall
   if (which === "B") {
     S(0, 0.6, TH, "blind corner", BASE); S(0.6, 1.05, TH, "dishwasher", BASE); S(1.05, 1.5, TH, "sink", BASE);
-    S(1.5, 2.095, TALL, "fridge", APP);
+    S(1.5, 2.095, 1.9, "fridge (stainless)", APP); S(1.5, 2.095, TALL - 1.92, "cab above fridge", T, 1.92);   // comment #18
     S(0, 0.62, 0.62, "appliance garage", T, TH, 0.4); S(0, 1.5, TALL - 1.55, "wall cab", UP, 1.55, 0.35);
     W(4.805, Y0, TH, "corner drawers", BASE); W(4.205, 4.805, TH, "oven + hob", BASE); W(3.605, 4.205, TH, "drawers", BASE);
     // comments #15/#16 (2026-12-06): wall cabs to the ceiling from 1.55, meeting the kitchen-wall ones (no corner gap); bar to x 2.225
