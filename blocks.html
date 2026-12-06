@@ -54,6 +54,7 @@
   <span class="cap">View</span>
   <div class="row"><label style="flex-direction:row;gap:6px;color:var(--ink);font-size:13px"><input id="low" type="checkbox"> Low walls (1 m)</label></div>
   <div class="row"><button id="top">Top view</button><button id="persp">3D view</button><button id="clear">Clear all</button></div>
+  <button id="undo" hidden style="width:100%;margin-top:4px">↶ Undo</button>
   <div id="help">Click a block to select it, drag it to move (snaps to 5 cm). Drag empty space to turn the view, right-drag or two fingers to pan, scroll to zoom. Saved in this browser.</div>
 </details>
 <div id="tip"></div>
@@ -163,7 +164,13 @@ document.getElementById("rot").onclick = () => { if (sel < 0) return; blocks[sel
 document.getElementById("dup").onclick = () => { if (sel < 0) return; const b = { ...blocks[sel] }; b.x = r2(b.x + 0.2); b.y = r2(b.y + 0.2); blocks.push(b); select(blocks.length - 1); save(); };
 const del = () => { if (sel < 0) return; blocks.splice(sel, 1); sel = -1; changed(); showSel(); };
 document.getElementById("del").onclick = del;
-document.getElementById("clear").onclick = () => { if (!blocks.length || !confirm("Remove all blocks?")) return; blocks = []; sel = -1; changed(); showSel(); };
+/* no pop-up confirms (owner, 2026-12-06: the browser dialog got stuck) — big changes keep one Undo step instead */
+let undoSnap = null;
+const undoBtn = document.getElementById("undo");
+function bigChange(next, label) { undoSnap = JSON.stringify(blocks); blocks = next; sel = -1; changed(); showSel();
+  undoBtn.textContent = "↶ Undo " + label; undoBtn.hidden = false; }
+undoBtn.onclick = () => { if (!undoSnap) return; blocks = JSON.parse(undoSnap); undoSnap = null; sel = -1; changed(); showSel(); undoBtn.hidden = true; };
+document.getElementById("clear").onclick = () => { if (blocks.length) bigChange([], "clear all"); };
 function swatches(box, onPick, isNew) {
   COLORS.forEach((c, k) => { const s = document.createElement("button"); s.className = "sw" + (isNew && k === 0 ? " on" : ""); s.style.background = c; s.dataset.c = c; s.title = "Colour";
     s.onclick = () => { box.querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === s)); onPick(c); }; box.appendChild(s); });
@@ -202,8 +209,7 @@ function kitchenBlocks(which) {
   return out;
 }
 ["B", "C"].forEach(which => document.getElementById("kitchen" + which).onclick = () => {
-  if (blocks.some(b => b.k) && !confirm(`Put Kitchen ${which} in as it is in the 3D view? The kitchen blocks there now (and your changes to them) will be replaced; other blocks stay.`)) return;
-  blocks = blocks.filter(b => !b.k).concat(kitchenBlocks(which)); sel = -1; changed(); showSel();
+  bigChange(blocks.filter(b => !b.k).concat(kitchenBlocks(which)), "kitchen " + which);
 });
 
 /* ---- pick + drag on the floor ---- */
