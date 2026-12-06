@@ -1254,12 +1254,26 @@ function addKitchen(WH) {
     // the microwave is now built into the wall cabinets). Oven under the hob on the west wall.
     // A 1 m bar comes off the end of the west run, stools on the sofa side ("Bar" menu: 3 styles).
     const GD = 0.40, GX1 = 0.62, GZ0 = TH, GZ1 = 1.52, YG = 6.005 - GD;
-    // --- kitchen wall: blind corner | pull-out 30 | sink 60 | fridge 60 (tall column)
+    // --- kitchen wall: corner cabinet (two-part folding door) | sink 60 | fridge 60 (tall column)
     // comment #19 (2026-12-06): sink cabinet 60, centred on the water point (x 1.20); the dishwasher moved round the corner
     plinthS(0, 1.5); sTop(0, 1.5);
-    box(0, Y0, 0.6, Dp, 0.10, TH - 0.04, F, "blind corner (storage behind the pull-out)");
-    box(0.6, Y0 + 0.02, 0.30, Dp - 0.04, 0.10, TH - 0.04, F, null);
-    drawer("kb:p30", "S", 0.6, 0.9, 0.12, TH - 0.06, "pull-out 30 (oil, bottles, trays)");
+    // owner 2026-12-06: L-shaped corner cabinet 90 (kitchen wall) × 75 (west wall) instead of the blind corner + pull-out 30,
+    // opened by a two-part folding door: 30 cm half on the sink side (hinged at x 0.9), 15 cm half on the oven side folds onto it
+    { const CX1 = 0.9, CY0 = 5.255, z0 = 0.10, z1 = TH - 0.04;
+      box(0, 6.005 - t, CX1, t, z0, z1, IN); box(0, CY0, t, 6.005 - CY0, z0, z1, IN);                      // backs
+      box(CX1 - t, Y0, t, Dp - t, z0, z1, F); box(t, CY0, Dp - t, t, z0, z1, F);                         // end panels
+      [z0, z1 - t].forEach(z => { box(t, Y0, CX1 - 2 * t, Dp - t, z, z + t, F); box(t, CY0 + t, Dp - t, Y0 - CY0 - t, z, z + t, F); });
+      [0.45].forEach(z => { box(t, Y0 + 0.02, CX1 - 2 * t, Dp - 0.02 - t, z, z + t, IN); box(t, CY0 + t, Dp - 0.04, Y0 - CY0 + 0.02 - t, z, z + t, IN); });
+      const h = TH - 0.06 - 0.12, edge = 0x6b6b66;
+      const panel = (g, len, x0, zOff) => { const geo = new THREE.BoxGeometry(len, h, 0.02), m = new THREE.Mesh(geo, mat(F));
+        m.position.set(x0 + len / 2, h / 2, zOff); g.add(m);
+        const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color: edge})); e.position.copy(m.position); g.add(e); };
+      const LB = CX1 - (Dp + 0.012), LA = Y0 - 0.011 - (CY0 + 0.004);
+      const gB = new THREE.Group(); gB.position.set(CX1 - 0.002, 0.12, Y0 - 0.011); world.add(gB); panel(gB, LB, 0, 0);   // 30 half
+      const gA = new THREE.Group(); gA.position.set(LB, 0, 0); gB.add(gA); panel(gA, LA, 0.012, -0.012);                  // 15 half
+      const hb = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.14, 0.02), mat(ST)); hb.position.set(LA - 0.03, h - 0.12, -0.04); gA.add(hb);
+      makeClickable(gB, "kb:corner", "corner cabinet 90 × 75 with a two-part folding door (one shelf; a carousel fits)");
+      registerMover("kb:corner", k => { gB.rotation.y = (180 - 80 * k) * Math.PI / 180; gA.rotation.y = (-90 - 80 * k) * Math.PI / 180; }); }
     hollowS(0.9, 1.5, 0.10, TH - 0.04, [0.45]);
     cyl(1.20, 5.80, 0.32, 0.62, 0.025, 0xd5d5d0, "sink trap (water + drain right behind: the existing pipes)");
     leaf("kb:sink", 0.902, Y0 - 0.011, 0.12, TH - 0.06, 0.594, Lf, 95, F, "sink cabinet 60", -1);
@@ -1284,32 +1298,31 @@ function addKitchen(WH) {
     leaf("kb:fridge", fx1 - 0.002, Y0 - 0.011, 0.03, FH - 0.01, fx1 - fx0 - 0.004, Rf, -270, ST, "fridge-freezer 60×190, stainless (freestanding look, not behind a cabinet door)", 1, 0.9);
     hollowS(fx0, fx1, FH + 0.02, TALL, []);
     flap("kb:fridgeTop", fx0 + 0.002, fx1 - 0.002, FH + 0.04, TALL - 0.01, "cabinet above the fridge (lift-up flap)");
-    // --- west wall: oven under the hob 60 (by the corner) | dishwasher 45 | drawers 60 | pull-out 15  → y 5.405 → 3.605
-    //     (comment #19 moved the DW round the corner; owner 2026-12-06: "switch the oven with the dishwasher")
+    // --- west wall: (corner cabinet 15 cm) | oven under the hob 60 | dishwasher 45 | drawers 60  → y 5.255 → 3.605
+    //     (comment #19 moved the DW round the corner; owner 2026-12-06: oven ↔ DW swap, then pull-out 15 dropped and
+    //      everything moved 15 cm along to make room for the corner cabinet's folding door)
     plinthW(3.605, Y0); wTop(3.605, Y0);
-    box(0.02, 4.805, Dp - 0.04, 0.60, 0.10, TH - 0.04, F, null);
-    ovenFr(wFr, 4.805, Y0, 0.14, 0.74, "built-in oven 60 (under the hob)"); KH(wFr, 4.805, Y0, 0.68);
-    wFr(4.805, Y0, 0.76, TH - 0.06, F, "drawer");
-    hob(0.30, 5.105, false); box(0, 4.805, 0.40, 0.60, 1.55, 1.62, ST, "cooker hood");
-    hollowW(4.355, 4.805, 0.10, TH - 0.04, []);
-    [0.30, 0.58].forEach(z => box(0.06, 4.385, Dp - 0.12, 0.39, z, z + 0.012, 0xc9ccd0, "dishwasher rack"));
-    { const g = new THREE.Group(); g.position.set(Dp - 0.01, 0.10, 4.357); world.add(g);
+    box(0.02, 4.655, Dp - 0.04, 0.60, 0.10, TH - 0.04, F, null);
+    ovenFr(wFr, 4.655, 5.255, 0.14, 0.74, "built-in oven 60 (under the hob)"); KH(wFr, 4.655, 5.255, 0.68);
+    wFr(4.655, 5.255, 0.76, TH - 0.06, F, "drawer");
+    hob(0.30, 4.955, false); box(0, 4.655, 0.40, 0.60, 1.55, 1.62, ST, "cooker hood");
+    hollowW(4.205, 4.655, 0.10, TH - 0.04, []);
+    [0.30, 0.58].forEach(z => box(0.06, 4.235, Dp - 0.12, 0.39, z, z + 0.012, 0xc9ccd0, "dishwasher rack"));
+    { const g = new THREE.Group(); g.position.set(Dp - 0.01, 0.10, 4.207); world.add(g);
       const h = TH - 0.16, geo = new THREE.BoxGeometry(0.02, h, 0.446), m = new THREE.Mesh(geo, mat(F)); m.position.set(0, h / 2, 0.223); g.add(m);
       const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color: 0x6b6b66})); e.position.copy(m.position); g.add(e);
       makeClickable(g, "kb:dw", "dishwasher 45 (integrated) — door drops down");
       registerMover("kb:dw", k => { g.rotation.z = -k * 85 * Math.PI / 180; }); }
-    box(0.02, 3.755, Dp - 0.04, 0.60, 0.10, TH - 0.04, F, null);
-    drawer("kb:dd1", "W", 3.755, 4.355, 0.12, 0.34, "drawer (cutlery)"); drawer("kb:dd2", "W", 3.755, 4.355, 0.36, 0.58, "drawer");
-    drawer("kb:dd3", "W", 3.755, 4.355, 0.60, TH - 0.06, "drawer (pots)");
-    box(0.02, 3.605, Dp - 0.04, 0.15, 0.10, TH - 0.04, F, null);
-    drawer("kb:p15", "W", 3.605, 3.755, 0.12, TH - 0.06, "pull-out 15 (towels, trays)");
+    box(0.02, 3.605, Dp - 0.04, 0.60, 0.10, TH - 0.04, F, null);
+    drawer("kb:dd1", "W", 3.605, 4.205, 0.12, 0.34, "drawer (cutlery)"); drawer("kb:dd2", "W", 3.605, 4.205, 0.36, 0.58, "drawer");
+    drawer("kb:dd3", "W", 3.605, 4.205, 0.60, TH - 0.06, "drawer (pots)");
     const upper = (id, a, b2, z0, z1) => { hollowW(a, b2, z0, z1, [(z0 + z1) / 2], 0.35);
       leaf(id, 0.361, a + 0.002, z0 + 0.01, z1 - 0.01, b2 - a - 0.004, -90, 8, F, "wall cabinet", -1); };
     // comment #16 (2026-12-06): up to the ceiling, same 1.55 bottom as the kitchen-wall cabinets, and no gap in the corner
     // (the run now meets the kitchen-wall cabinets at y = 6.005 − 0.35)
     const UZ0 = GZ1 + 0.03, UY1 = 6.005 - 0.35;                                // hood over the hob by the corner (oven ↔ DW swap)
-    upper("kb:u1", Y0, UY1, UZ0, TALL); upper("kb:u2", 4.805, Y0, 1.62, TALL);
-    upper("kb:u3", 4.205, 4.805, UZ0, TALL); upper("kb:u3b", 3.605, 4.205, UZ0, TALL);
+    upper("kb:u1", 5.255, UY1, UZ0, TALL); upper("kb:u2", 4.655, 5.255, 1.62, TALL);
+    upper("kb:u3", 4.205, 4.655, UZ0, TALL); upper("kb:u3b", 3.605, 4.205, UZ0, TALL);
     // --- bar off the end of the west run: 1 m beyond the unit fronts, stools on the sofa side
     // comment #15 (2026-12-06): bar lengthened so its end lines up with the corridor (stub) wall, x = 2.225
     const BY1 = 3.605, BD = 0.55, BY0 = BY1 - BD, BX1 = 2.225;
