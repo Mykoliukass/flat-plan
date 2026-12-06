@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flat 60 Sketch</title>
+<style>
+  :root { --bg:#fafaf7; --ink:#1d1d1b; --muted:#8a8a84; --wall:#1d1d1b; --room:#ffffff;
+          --glass:#3a7bd5; --door:#d0542c; --shaft:#c9c6bd; --balc:#eef3ea; --grid:#ecebe5; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui, sans-serif; }
+  header { padding:10px 16px; display:flex; gap:14px; align-items:center; flex-wrap:wrap; }
+  header a { color:var(--ink); }
+  h1 { font-size:16px; margin:0; }
+  label { color:var(--muted); display:flex; gap:6px; align-items:center; }
+  #bar { position:sticky; top:0; z-index:2; background:rgba(250,250,247,.95); border-bottom:1px solid #e4e2da;
+         padding:8px 16px; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  #bar .sep { width:1px; height:26px; background:#dcdad2; margin:0 4px; }
+  #bar button { font:13px system-ui, sans-serif; padding:6px 10px; border:1px solid #d3d1c9; border-radius:8px; background:#fff; cursor:pointer; }
+  #bar button.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  #bar .sw { width:26px; height:26px; padding:0; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #c9c7bf; }
+  #bar .sw.on { box-shadow:0 0 0 2px var(--ink); }
+  #hint { color:var(--muted); font-size:12px; padding:4px 16px 0; }
+  svg#sk { display:block; width:100%; max-width:900px; height:auto; margin:0 auto 24px; touch-action:none; user-select:none; -webkit-user-select:none; }
+  svg#sk.pick { cursor:pointer; }
+  svg#sk.draw { cursor:crosshair; }
+  .dim { font-size:0.16px; fill:var(--muted); }
+  .rname { font-size:0.30px; font-weight:600; }
+  .rarea { font-size:0.22px; fill:var(--muted); }
+  #ink .sel > :not(.hit) { filter: drop-shadow(0 0 0.04px #000) drop-shadow(0 0 0.06px #ffd400); }
+</style>
+</head>
+<body>
+<header>
+  <h1>✏️ Sketch on the plan</h1>
+  <a href="./">Home</a><a href="plan.html">2D plan</a><a href="plan3d.html">3D view</a>
+  <label>Bathroom <select id="bath"></select></label>
+  <label><input id="g" type="checkbox" checked> 0.5 m grid</label>
+  <label><input id="dims" type="checkbox" checked> Show sizes</label>
+</header>
+<div id="bar">
+  <button data-tool="pen" title="Freehand pen">✏️ Pen</button>
+  <button data-tool="line" title="Straight line with its length (hold Shift for 0°/45°/90°)">╱ Line</button>
+  <button data-tool="rect" title="Rectangle with its size, e.g. a piece of furniture">▭ Box</button>
+  <button data-tool="circle" title="Circle with its diameter">◯ Circle</button>
+  <button data-tool="text" title="Click where the text should go">T Text</button>
+  <button data-tool="move" title="Drag a drawing to move it; select it and press Delete to remove">✋ Move</button>
+  <button data-tool="erase" title="Tap a drawing to delete it">🧽 Erase</button>
+  <span class="sep"></span>
+  <span id="colors"></span>
+  <button id="thick" title="Line thickness">Thin</button>
+  <button id="fill" title="Fill boxes and circles with a light tint">Fill: off</button>
+  <span class="sep"></span>
+  <button id="undo" title="Undo (Ctrl/Cmd+Z)">↶ Undo</button>
+  <button id="redo" title="Redo (Ctrl/Cmd+Shift+Z)">↷ Redo</button>
+  <button id="clear" title="Remove all drawings">🗑 Clear all</button>
+  <button id="png" title="Download the plan with your drawings as a picture">⬇ Save picture</button>
+  <button id="copy" title="Copy the drawings as text to paste to Claude">Copy for Claude</button>
+</div>
+<div id="hint">Drawings snap to 5 cm (hold Alt/Option to draw freely) and are saved in this browser automatically.</div>
+<svg id="sk" xmlns="http://www.w3.org/2000/svg"><g id="base"></g><g id="ink"></g><g id="live"></g></svg>
+
+<script src="plan-data.js?v=2026-11-28"></script>
+<script src="plan-render.js?v=2026-12-06"></script>
+<script>
+/* Sketch layer over the 2D plan (owner, 2026-12-06). All shapes are stored in plan metres:
+   pen {pts}, line {a,b}, rect {x,y,w,h}, circle {cx,cy,r}, text {x,y,s}; plus colour c, width lw, fill f. */
+const sk = document.getElementById("sk"), base = document.getElementById("base"), ink = document.getElementById("ink"), live = document.getElementById("live");
+sk.setAttribute("viewBox", `${VB.x} ${VB.y} ${VB.w} ${VB.h}`);
+const KEY = "flat60-sketch";
+const COLORS = ["#e0218a", "#1f6fd1", "#2e8b57", "#e07b00", "#1d1d1b"];
+let shapes = [], undoStack = [], redoStack = [];
+let tool = "line", color = COLORS[0], thick = false, fill = false, selected = -1;
+try { const s = JSON.parse(localStorage.getItem(KEY) || "[]"); if (Array.isArray(s)) shapes = s; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(shapes)); } catch (e) {} };
+const snapshot = () => { undoStack.push(JSON.stringify(shapes)); if (undoStack.length > 200) undoStack.shift(); redoStack = []; };
+const r2 = v => Math.round(v * 100) / 100;
+const snap = (v, free) => free ? r2(v) : Math.round(v * 20) / 20;
+const fmtM = m => m < 1 ? Math.round(m * 100) + " cm" : r2(m).toFixed(2) + " m";
+
+/* ---- base plan ---- */
+function drawBase() {
+  drawPlan(base, { grid: document.getElementById("g").checked, bath: document.getElementById("bath").value });
+}
+{ const s = document.getElementById("bath");
+  Object.keys(PLAN.layouts.bathroom).forEach(n => { const o = document.createElement("option"); o.textContent = n; s.appendChild(o); });
+  try { const v = localStorage.getItem("flat60-bath-v2"); if (v && PLAN.layouts.bathroom[v]) s.value = v; } catch (e) {}
+  s.onchange = () => { try { localStorage.setItem("flat60-bath-v2", s.value); } catch (e) {} drawBase(); };
+  document.getElementById("g").onchange = drawBase;
+  document.getElementById("dims").onchange = drawInk; }
+
+/* ---- drawing the shapes ---- */
+const mk = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); p.appendChild(e); return e; };
+function label(g, x, y, text, c, rot = 0) {
+  const a = { x, y, "text-anchor": "middle", style: `font-size:0.14px;font-weight:600;fill:${c};paint-order:stroke;stroke:#fff;stroke-width:0.04px` };
+  if (rot) a.transform = `rotate(${rot} ${x} ${y})`;
+  mk("text", a, g).textContent = text;
+}
+function shapeEl(s, parent, i) {
+  const g = mk("g", i == null ? {} : { "data-i": i }, parent), dims = document.getElementById("dims").checked;
+  const lw = s.lw || 0.03, st = { stroke: s.c, "stroke-width": lw, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round" };
+  const tint = s.f ? s.c + "33" : "none", hit = { stroke: "transparent", "stroke-width": 0.18, fill: "none", class: "hit" };
+  if (s.t === "pen") {
+    const d = "M" + s.pts.map(p => p.join(" ")).join(" L");
+    mk("path", { d, ...st }, g); mk("path", { d, ...hit }, g);
+  } else if (s.t === "line") {
+    const [x1, y1] = s.a, [x2, y2] = s.b; mk("line", { x1, y1, x2, y2, ...st }, g); mk("line", { x1, y1, x2, y2, ...hit }, g);
+    const L = Math.hypot(x2 - x1, y2 - y1);
+    if (dims && L > 0.05) { let ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+      const nx = -(y2 - y1) / L, ny = (x2 - x1) / L, mx = (x1 + x2) / 2 - nx * 0.09, my = (y1 + y2) / 2 - ny * 0.09;
+      label(g, mx, my + 0.045, fmtM(L), s.c, ang); }
+  } else if (s.t === "rect") {
+    const x = Math.min(s.x, s.x + s.w), y = Math.min(s.y, s.y + s.h), w = Math.abs(s.w), h = Math.abs(s.h);
+    mk("rect", { x, y, width: w, height: h, ...st, fill: tint }, g); mk("rect", { x, y, width: w, height: h, ...hit, fill: "transparent" }, g);
+    if (dims && w > 0.05 && h > 0.05) label(g, x + w / 2, y + h / 2 + 0.05, `${Math.round(w * 100)}×${Math.round(h * 100)}`, s.c);
+  } else if (s.t === "circle") {
+    mk("circle", { cx: s.cx, cy: s.cy, r: s.r, ...st, fill: tint }, g); mk("circle", { cx: s.cx, cy: s.cy, r: s.r, ...hit, fill: "transparent" }, g);
+    if (dims && s.r > 0.03) label(g, s.cx, s.cy + 0.05, "Ø" + Math.round(s.r * 200), s.c);
+  } else if (s.t === "text") {
+    mk("text", { x: s.x, y: s.y, style: `font-size:0.2px;font-weight:600;fill:${s.c};paint-order:stroke;stroke:#fff;stroke-width:0.05px` }, g).textContent = s.s;
+    const bb = g.getBBox(); mk("rect", { x: bb.x, y: bb.y, width: bb.width, height: bb.height, fill: "transparent", class: "hit" }, g);
+  }
+  if (i === selected) g.classList.add("sel");
+  return g;
+}
+function drawInk() { ink.innerHTML = ""; shapes.forEach((s, i) => shapeEl(s, ink, i)); }
+
+/* ---- pointer input ---- */
+function pt(ev) { const p = sk.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(sk.getScreenCTM().inverse()); }
+function hitIndex(ev) { const g = ev.target.closest && ev.target.closest("#ink g[data-i]"); return g ? +g.dataset.i : -1; }
+const moveBy = (s, dx, dy) => {
+  if (s.t === "pen") s.pts = s.pts.map(([x, y]) => [r2(x + dx), r2(y + dy)]);
+  else if (s.t === "line") { s.a = [r2(s.a[0] + dx), r2(s.a[1] + dy)]; s.b = [r2(s.b[0] + dx), r2(s.b[1] + dy)]; }
+  else if (s.t === "circle") { s.cx = r2(s.cx + dx); s.cy = r2(s.cy + dy); }
+  else { s.x = r2(s.x + dx); s.y = r2(s.y + dy); }
+};
+let cur = null;                                         // shape (or move) in progress
+sk.addEventListener("pointerdown", ev => {
+  if (ev.button > 0) return;
+  const p = pt(ev), free = ev.altKey, lw = thick ? 0.07 : 0.03;
+  if (tool === "erase") { const i = hitIndex(ev); if (i >= 0) { snapshot(); shapes.splice(i, 1); selected = -1; save(); drawInk(); } return; }
+  if (tool === "move") { const i = hitIndex(ev); selected = i; drawInk();
+    if (i >= 0) { snapshot(); cur = { move: i, last: [snap(p.x, free), snap(p.y, free)], moved: false }; sk.setPointerCapture(ev.pointerId); }
+    return; }
+  if (tool === "text") { const s = prompt("Text to place on the plan:"); if (s && s.trim()) { snapshot(); shapes.push({ t: "text", x: r2(p.x), y: r2(p.y), s: s.trim(), c: color }); save(); drawInk(); } return; }
+  const x = snap(p.x, free), y = snap(p.y, free);
+  if (tool === "pen") cur = { t: "pen", pts: [[r2(p.x), r2(p.y)]], c: color, lw };
+  if (tool === "line") cur = { t: "line", a: [x, y], b: [x, y], c: color, lw };
+  if (tool === "rect") cur = { t: "rect", x, y, w: 0, h: 0, c: color, lw, f: fill };
+  if (tool === "circle") cur = { t: "circle", cx: x, cy: y, r: 0, c: color, lw, f: fill };
+  sk.setPointerCapture(ev.pointerId); ev.preventDefault();
+});
+sk.addEventListener("pointermove", ev => {
+  if (!cur) return;
+  const p = pt(ev), free = ev.altKey, x = snap(p.x, free), y = snap(p.y, free);
+  if (cur.move != null) { const dx = r2(x - cur.last[0]), dy = r2(y - cur.last[1]); if (dx || dy) { moveBy(shapes[cur.move], dx, dy); cur.last = [x, y]; cur.moved = true; drawInk(); } return; }
+  if (cur.t === "pen") { const l = cur.pts[cur.pts.length - 1]; if (Math.hypot(p.x - l[0], p.y - l[1]) > 0.015) cur.pts.push([r2(p.x), r2(p.y)]); }
+  if (cur.t === "line") { let bx = x, by = y;
+    if (ev.shiftKey) { const dx = bx - cur.a[0], dy = by - cur.a[1], L = Math.hypot(dx, dy), a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4;
+      bx = snap(cur.a[0] + Math.cos(a) * L, true); by = snap(cur.a[1] + Math.sin(a) * L, true); }
+    cur.b = [bx, by]; }
+  if (cur.t === "rect") { cur.w = r2(x - cur.x); cur.h = r2(y - cur.y); }
+  if (cur.t === "circle") cur.r = snap(Math.hypot(p.x - cur.cx, p.y - cur.cy), free);
+  live.innerHTML = ""; shapeEl(cur, live, null);
+});
+const finish = () => {
+  if (!cur) return;
+  if (cur.move != null) { if (!cur.moved) undoStack.pop(); else save(); cur = null; return; }
+  const s = cur; cur = null; live.innerHTML = "";
+  const tiny = (s.t === "line" && Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]) < 0.03) || (s.t === "rect" && (Math.abs(s.w) < 0.03 || Math.abs(s.h) < 0.03))
+            || (s.t === "circle" && s.r < 0.03) || (s.t === "pen" && s.pts.length < 2);
+  if (tiny) return;
+  if (s.t === "rect") { if (s.w < 0) { s.x = r2(s.x + s.w); s.w = -s.w; } if (s.h < 0) { s.y = r2(s.y + s.h); s.h = -s.h; } }
+  snapshot(); shapes.push(s); save(); drawInk();
+};
+sk.addEventListener("pointerup", finish); sk.addEventListener("pointercancel", finish);
+
+/* ---- toolbar ---- */
+function setTool(t) { tool = t; if (t !== "move") selected = -1;
+  document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === t));
+  sk.classList.toggle("pick", t === "move" || t === "erase"); sk.classList.toggle("draw", !(t === "move" || t === "erase")); drawInk(); }
+document.querySelectorAll("[data-tool]").forEach(b => b.onclick = () => setTool(b.dataset.tool));
+{ const box = document.getElementById("colors");
+  COLORS.forEach(c => { const b = document.createElement("button"); b.className = "sw"; b.style.background = c; b.title = "Colour";
+    b.onclick = () => { color = c; box.querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === b));
+      if (selected >= 0) { snapshot(); shapes[selected].c = c; save(); drawInk(); } };
+    box.appendChild(b); });
+  box.firstChild.classList.add("on"); }
+document.getElementById("thick").onclick = e => { thick = !thick; e.target.textContent = thick ? "Thick" : "Thin"; };
+document.getElementById("fill").onclick = e => { fill = !fill; e.target.textContent = "Fill: " + (fill ? "on" : "off"); e.target.classList.toggle("on", fill); };
+function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(shapes)); shapes = JSON.parse(undoStack.pop()); selected = -1; save(); drawInk(); }
+function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(shapes)); shapes = JSON.parse(redoStack.pop()); selected = -1; save(); drawInk(); }
+document.getElementById("undo").onclick = undo; document.getElementById("redo").onclick = redo;
+document.getElementById("clear").onclick = () => { if (!shapes.length || !confirm("Remove all drawings?")) return; snapshot(); shapes = []; selected = -1; save(); drawInk(); };
+addEventListener("keydown", e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if ((e.key === "Delete" || e.key === "Backspace") && selected >= 0) { e.preventDefault(); snapshot(); shapes.splice(selected, 1); selected = -1; save(); drawInk(); }
+  if (e.key === "Escape") { cur = null; live.innerHTML = ""; selected = -1; drawInk(); }
+});
+
+/* ---- export ---- */
+document.getElementById("copy").onclick = async () => {
+  const btn = document.getElementById("copy"), txt = "sketch (plan metres, x east, y south): " + JSON.stringify(shapes);
+  let ok = false; try { await navigator.clipboard.writeText(txt); ok = true; } catch (e) {}
+  if (!ok) { const t = document.createElement("textarea"); t.value = txt; document.body.appendChild(t); t.select(); try { ok = document.execCommand("copy"); } catch (e) {} t.remove(); }
+  btn.textContent = ok ? "Copied ✓" : "Copy failed"; setTimeout(() => btn.textContent = "Copy for Claude", 1500);
+};
+document.getElementById("png").onclick = () => {
+  const c = sk.cloneNode(true); c.querySelector("#live").remove(); c.querySelectorAll(".sel").forEach(g => g.classList.remove("sel"));
+  const css = [...document.styleSheets[0].cssRules].map(r => r.cssText).filter(t => /^:root|^\.dim|^\.rname|^\.rarea/.test(t)).join("\n");
+  const st = document.createElementNS(NS, "style"); st.textContent = css; c.insertBefore(st, c.firstChild);
+  const W = 1800, H = Math.round(W * VB.h / VB.w); c.setAttribute("width", W); c.setAttribute("height", H); c.setAttribute("font-family", "system-ui, -apple-system, Helvetica, Arial, sans-serif");
+  const bg = document.createElementNS(NS, "rect"); Object.entries({ x: VB.x, y: VB.y, width: VB.w, height: VB.h, fill: "#fafaf7" }).forEach(([k, v]) => bg.setAttribute(k, v)); c.insertBefore(bg, st.nextSibling);
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(c)], { type: "image/svg+xml" }));
+  const im = new Image(); im.onload = () => { const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.getContext("2d").drawImage(im, 0, 0);
+    URL.revokeObjectURL(url); const a = document.createElement("a"); a.download = "flat-sketch.png"; a.href = cv.toDataURL("image/png"); a.click(); };
+  im.src = url;
+};
+
+drawBase(); setTool("line");
+</script>
+</body>
+</html>
