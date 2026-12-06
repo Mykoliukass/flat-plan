@@ -74,9 +74,9 @@
     <select autocomplete="off" id="kitchen" title="Kitchen layout (no colours yet)">
       <option value="none">Kitchen: none</option>
       <option value="B" selected>Kitchen B — fridge by the stub wall, corner cabinet, bar with cabinets (default)</option>
-      <option value="C">Kitchen C — whole wall tall, sink on the side</option>
+      <option value="C">Kitchen C — whole wall tall, sink on the side, bar</option>
     </select>
-    <select autocomplete="off" id="barstyle" title="Bar style (kitchen B)">
+    <select autocomplete="off" id="barstyle" title="Bar style (kitchens B and C)">
       <option value="fluted">Bar: fluted wood support + light top</option>
       <option value="block">Bar: solid oak block with slats</option>
       <option value="shelves">Bar: bar-height table with open shelves</option>
@@ -1250,6 +1250,60 @@ function addKitchen(WH) {
     registerMover(id, k => { if (dir === "W") g.position.x = 0.42 * k; else g.position.z = -0.45 * k; }); };
   const plinthS = (a, b) => box(a, Y0 + 0.05, b - a, Dp - 0.05, 0, 0.10, PL);
   const plinthW = (a, b) => box(0, a, Dp - 0.07, b - a, 0, 0.10, PL);
+  // bar off the end of the west run (shared by Kitchen B and C; "Bar" menu: 3 styles); BY1 = y where the run ends
+  const bar = (BY1, pre) => {
+    // --- bar off the end of the west run: 1 m beyond the unit fronts, stools on the sofa side
+    // comment #15 (2026-12-06): bar lengthened so its end lines up with the corridor (stub) wall, x = 2.225
+    // owner 2026-12-06 (later): top 70 deep (grows towards the sofa), 40-deep cabinets underneath opening to the kitchen,
+    // 20 cm of top overhang on the kitchen side and 10 cm on the sofa side; two more stools on the kitchen side
+    const BD = 0.70, BY0 = BY1 - BD, BX1 = 2.225, KO = 0.20, SO = 0.10;
+    const barCabs = (x0, x1, zTop, col) => {                       // carcass y BY0+SO → BY1-KO, doors face the kitchen (south)
+      const c0 = BY0 + SO, c1 = BY1 - KO, n = Math.max(1, Math.round((x1 - x0) / 0.40)), dw = (x1 - x0) / n;
+      box(x0, c0 + 0.05, x1 - x0, c1 - c0 - 0.07, 0, 0.10, PL);
+      box(x0, c0, x1 - x0, t, 0.10, zTop, col); box(x0, c0, t, c1 - c0, 0.10, zTop, col); box(x1 - t, c0, t, c1 - c0, 0.10, zTop, col);
+      box(x0, c0, x1 - x0, c1 - c0, 0.10, 0.10 + t, IN); box(x0 + t, c0 + t, x1 - x0 - 2 * t, c1 - c0 - 0.03, 0.45, 0.45 + t, IN);
+      for (let i = 0; i < n; i++) { const a = x0 + i * dw, odd = i % 2;
+        leaf(pre + ":barcab" + i, odd ? a + dw - 0.002 : a + 0.002, c1 + 0.011, 0.12, zTop - 0.01, dw - 0.004, odd ? 180 : 0, odd ? 275 : -95, col,
+             "bar cabinet " + Math.round(dw * 100) + " (40 deep, opens to the kitchen)", 1); } };
+    const stool = (sx, sy, kind, side = -1) => {
+      if (kind === "fluted") {                     // black frame, boucle seat, curved leather back (ref. photo)
+        box(sx - 0.20, sy - 0.19, 0.40, 0.38, 0.60, 0.66, mat(0xe2dccf, {roughness: 1}), "counter stool — boucle seat");
+        box(sx - 0.20, side < 0 ? sy - 0.22 : sy + 0.17, 0.40, 0.05, 0.66, 0.80, mat(0x1f1c1a, {roughness: 0.5}), "counter stool — leather back");
+        [[-0.17, -0.16], [0.17, -0.16], [-0.17, 0.16], [0.17, 0.16]].forEach(([dx, dy]) => cyl(sx + dx, sy + dy, 0, 0.60, 0.011, BLK, null));
+        box(sx - 0.18, sy - 0.17, 0.36, 0.34, 0.24, 0.255, BLK, null);
+      } else if (kind === "block") {               // white moulded seat on light-oak legs
+        cyl(sx, sy, 0.62, 0.66, 0.19, mat(0xf4f2ee, {roughness: 0.4}), "counter stool — white seat, oak legs");
+        [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]].forEach(([dx, dy]) => cyl(sx + dx * 1.1, sy + dy * 1.1, 0, 0.62, 0.014, S ? tmat("wood_oak", 0.1, 0.6) : C.wood, null));
+        box(sx - 0.13, sy - 0.13, 0.26, 0.26, 0.24, 0.25, BLK, null);
+      } else {                                     // bar stool: black square frame, brown leather cushion
+        box(sx - 0.19, sy - 0.19, 0.38, 0.38, 0.70, 0.78, mat(0x6b4a33, {roughness: 0.6}), "bar stool — brown leather");
+        [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]].forEach(([dx, dy]) => box(sx + dx - 0.01, sy + dy - 0.01, 0.02, 0.02, 0, 0.70, BLK, null));
+        box(sx - 0.18, sy - 0.18, 0.36, 0.36, 0.30, 0.315, BLK, null);
+      } };
+    if (BARSTYLE === "fluted") {                   // thin light top on a fluted walnut end panel (ref. photo)
+      box(0, BY0, BX1, BD, TH - 0.03, TH, 0xdcd7cf, "bar top 2.23 × 0.70 m (light stone-look, 3 cm) — ends in line with the corridor wall");
+      box(BX1 - 0.10, BY0 + 0.04, 0.10, BD - 0.08, 0, TH - 0.03, S ? tmat(fluteKey("wood_walnut"), BD, TH) : C.wood, "bar support — fluted walnut");
+      barCabs(Dp + 0.02, BX1 - 0.12, TH - 0.03, F);
+      [1.05, 1.55].forEach(sx => stool(sx, BY0 - 0.12, "fluted"));
+      [1.05, 1.55].forEach(sx => stool(sx, BY1 + 0.10, "fluted", 1));
+    } else if (BARSTYLE === "block") {             // solid light-oak block with horizontal grooves, top overhangs on the stool side
+      box(0, BY0, BX1, BD, TH - 0.04, TH, S ? tmat("wood_oak", BX1, BD) : C.wood, "bar top 2.23 × 0.70 m (oak)");
+      box(BX1 - 0.04, BY0 + SO, 0.04, BD - SO - KO, 0, TH - 0.04, S ? tmat(fluteKey("wood_oak", true), 0.4, TH) : C.wood, "bar end — oak with horizontal slats");
+      barCabs(Dp + 0.02, BX1 - 0.04, TH - 0.04, F);
+      [1.05, 1.55].forEach(sx => stool(sx, BY0 - 0.10, "block"));
+      [1.05, 1.55].forEach(sx => stool(sx, BY1 + 0.10, "block", 1));
+    } else {                                       // bar-height table (102 cm), dark top, open shelves at the end (ref. photo)
+      const BT = 1.02, oak = S ? tmat("wood_whiteoak", BD, BT) : C.wood;
+      box(0, BY0, BX1, BD, BT - 0.03, BT, 0x2a2a2b, "bar table top 2.23 × 0.70 m (dark, 102 cm high)");
+      barCabs(Dp + 0.02, BX1 - 0.34, TH - 0.03, F);
+      box(BX1 - 0.32, BY0, 0.02, BD, 0, BT - 0.03, oak, "bar shelves"); box(BX1 - 0.02, BY0, 0.02, BD, 0, BT - 0.03, oak, "bar shelves");
+      box(BX1 - 0.30, BY1 - 0.02, 0.28, 0.02, 0, BT - 0.03, oak, null);
+      [0.04, 0.28, 0.52, 0.76].forEach(z => box(BX1 - 0.30, BY0, 0.28, BD - 0.02, z, z + 0.02, oak, "open shelf"));
+      box(0, BY0, 0.04, BD, 0, BT - 0.03, oak, "bar end panel (wall side)");
+      [1.05, 1.50].forEach(sx => stool(sx, BY0 - 0.12, "shelves"));
+      [1.05, 1.50].forEach(sx => stool(sx, BY1 + 0.10, "shelves", 1));
+    }
+  };
   const Lf = 0, Rf = -180;                                          // south-run leaves: hinge on the west / east edge
   if (KITCHEN === "B") {
     // Kitchen B v2 (owner, 2026-11-30): fridge in the tall column by the stub wall (where the oven tower was), sink stays at
@@ -1328,57 +1382,7 @@ function addKitchen(WH) {
     const UZ0 = GZ1 + 0.03, UY1 = 6.005 - 0.35;                                // hood over the hob by the corner (oven ↔ DW swap)
     upper("kb:u1", 5.105, UY1, UZ0, TALL); upper("kb:u2", 4.505, 5.105, 1.62, TALL);
     upper("kb:u3", 4.055, 4.505, UZ0, TALL); upper("kb:u3b", 3.605, 4.055, UZ0, TALL);
-    // --- bar off the end of the west run: 1 m beyond the unit fronts, stools on the sofa side
-    // comment #15 (2026-12-06): bar lengthened so its end lines up with the corridor (stub) wall, x = 2.225
-    // owner 2026-12-06 (later): top 70 deep (grows towards the sofa), 40-deep cabinets underneath opening to the kitchen,
-    // 20 cm of top overhang on the kitchen side and 10 cm on the sofa side; two more stools on the kitchen side
-    const BY1 = 3.605, BD = 0.70, BY0 = BY1 - BD, BX1 = 2.225, KO = 0.20, SO = 0.10;
-    const barCabs = (x0, x1, zTop, col) => {                       // carcass y BY0+SO → BY1-KO, doors face the kitchen (south)
-      const c0 = BY0 + SO, c1 = BY1 - KO, n = Math.max(1, Math.round((x1 - x0) / 0.40)), dw = (x1 - x0) / n;
-      box(x0, c0 + 0.05, x1 - x0, c1 - c0 - 0.07, 0, 0.10, PL);
-      box(x0, c0, x1 - x0, t, 0.10, zTop, col); box(x0, c0, t, c1 - c0, 0.10, zTop, col); box(x1 - t, c0, t, c1 - c0, 0.10, zTop, col);
-      box(x0, c0, x1 - x0, c1 - c0, 0.10, 0.10 + t, IN); box(x0 + t, c0 + t, x1 - x0 - 2 * t, c1 - c0 - 0.03, 0.45, 0.45 + t, IN);
-      for (let i = 0; i < n; i++) { const a = x0 + i * dw, odd = i % 2;
-        leaf("kb:barcab" + i, odd ? a + dw - 0.002 : a + 0.002, c1 + 0.011, 0.12, zTop - 0.01, dw - 0.004, odd ? 180 : 0, odd ? 275 : -95, col,
-             "bar cabinet " + Math.round(dw * 100) + " (40 deep, opens to the kitchen)", 1); } };
-    const stool = (sx, sy, kind, side = -1) => {
-      if (kind === "fluted") {                     // black frame, boucle seat, curved leather back (ref. photo)
-        box(sx - 0.20, sy - 0.19, 0.40, 0.38, 0.60, 0.66, mat(0xe2dccf, {roughness: 1}), "counter stool — boucle seat");
-        box(sx - 0.20, side < 0 ? sy - 0.22 : sy + 0.17, 0.40, 0.05, 0.66, 0.80, mat(0x1f1c1a, {roughness: 0.5}), "counter stool — leather back");
-        [[-0.17, -0.16], [0.17, -0.16], [-0.17, 0.16], [0.17, 0.16]].forEach(([dx, dy]) => cyl(sx + dx, sy + dy, 0, 0.60, 0.011, BLK, null));
-        box(sx - 0.18, sy - 0.17, 0.36, 0.34, 0.24, 0.255, BLK, null);
-      } else if (kind === "block") {               // white moulded seat on light-oak legs
-        cyl(sx, sy, 0.62, 0.66, 0.19, mat(0xf4f2ee, {roughness: 0.4}), "counter stool — white seat, oak legs");
-        [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]].forEach(([dx, dy]) => cyl(sx + dx * 1.1, sy + dy * 1.1, 0, 0.62, 0.014, S ? tmat("wood_oak", 0.1, 0.6) : C.wood, null));
-        box(sx - 0.13, sy - 0.13, 0.26, 0.26, 0.24, 0.25, BLK, null);
-      } else {                                     // bar stool: black square frame, brown leather cushion
-        box(sx - 0.19, sy - 0.19, 0.38, 0.38, 0.70, 0.78, mat(0x6b4a33, {roughness: 0.6}), "bar stool — brown leather");
-        [[-0.17, -0.17], [0.17, -0.17], [-0.17, 0.17], [0.17, 0.17]].forEach(([dx, dy]) => box(sx + dx - 0.01, sy + dy - 0.01, 0.02, 0.02, 0, 0.70, BLK, null));
-        box(sx - 0.18, sy - 0.18, 0.36, 0.36, 0.30, 0.315, BLK, null);
-      } };
-    if (BARSTYLE === "fluted") {                   // thin light top on a fluted walnut end panel (ref. photo)
-      box(0, BY0, BX1, BD, TH - 0.03, TH, 0xdcd7cf, "bar top 2.23 × 0.70 m (light stone-look, 3 cm) — ends in line with the corridor wall");
-      box(BX1 - 0.10, BY0 + 0.04, 0.10, BD - 0.08, 0, TH - 0.03, S ? tmat(fluteKey("wood_walnut"), BD, TH) : C.wood, "bar support — fluted walnut");
-      barCabs(Dp + 0.02, BX1 - 0.12, TH - 0.03, F);
-      [1.05, 1.55].forEach(sx => stool(sx, BY0 - 0.12, "fluted"));
-      [1.05, 1.55].forEach(sx => stool(sx, BY1 + 0.10, "fluted", 1));
-    } else if (BARSTYLE === "block") {             // solid light-oak block with horizontal grooves, top overhangs on the stool side
-      box(0, BY0, BX1, BD, TH - 0.04, TH, S ? tmat("wood_oak", BX1, BD) : C.wood, "bar top 2.23 × 0.70 m (oak)");
-      box(BX1 - 0.04, BY0 + SO, 0.04, BD - SO - KO, 0, TH - 0.04, S ? tmat(fluteKey("wood_oak", true), 0.4, TH) : C.wood, "bar end — oak with horizontal slats");
-      barCabs(Dp + 0.02, BX1 - 0.04, TH - 0.04, F);
-      [1.05, 1.55].forEach(sx => stool(sx, BY0 - 0.10, "block"));
-      [1.05, 1.55].forEach(sx => stool(sx, BY1 + 0.10, "block", 1));
-    } else {                                       // bar-height table (102 cm), dark top, open shelves at the end (ref. photo)
-      const BT = 1.02, oak = S ? tmat("wood_whiteoak", BD, BT) : C.wood;
-      box(0, BY0, BX1, BD, BT - 0.03, BT, 0x2a2a2b, "bar table top 2.23 × 0.70 m (dark, 102 cm high)");
-      barCabs(Dp + 0.02, BX1 - 0.34, TH - 0.03, F);
-      box(BX1 - 0.32, BY0, 0.02, BD, 0, BT - 0.03, oak, "bar shelves"); box(BX1 - 0.02, BY0, 0.02, BD, 0, BT - 0.03, oak, "bar shelves");
-      box(BX1 - 0.30, BY1 - 0.02, 0.28, 0.02, 0, BT - 0.03, oak, null);
-      [0.04, 0.28, 0.52, 0.76].forEach(z => box(BX1 - 0.30, BY0, 0.28, BD - 0.02, z, z + 0.02, oak, "open shelf"));
-      box(0, BY0, 0.04, BD, 0, BT - 0.03, oak, "bar end panel (wall side)");
-      [1.05, 1.50].forEach(sx => stool(sx, BY0 - 0.12, "shelves"));
-      [1.05, 1.50].forEach(sx => stool(sx, BY1 + 0.10, "shelves", 1));
-    }
+    bar(3.605, "kb");
   } else if (KITCHEN === "C") {          // whole kitchen wall tall (pantry, oven/microwave tower, French-door fridge); sink, DW + hob on the west wall
     // every door, drawer and flap opens (click); fridge 90 wide where the pantry used to be (owner, 2026-11-28)
     // --- kitchen wall: tall pantry (corner) | oven + microwave tower | French-door fridge-freezer 90
@@ -1411,10 +1415,11 @@ function addKitchen(WH) {
       registerMover("kc:larder", k => { g.position.z = -0.48 * k; }); }
     box(1.8, Y0, 0.012, Dp, 0.10, TALL, F, null); box(2.083, Y0, 0.012, Dp, 0.10, TALL, F, null);   // larder carcass sides
     // --- west wall run, ending 1 m before the sofa (owner, 2026-11-28; sofa in the corner ends at y 2.21):
-    //     pull-out 15 | sink 60 | hob 60 over drawers | dishwasher 45 | drawers 40  → runs y 5.405 → 3.205
-    plinthW(3.205, Y0); wTop(3.205, Y0);
-    box(0.02, 3.205, Dp - 0.04, 0.40, 0.10, TH - 0.04, F, null);
-    drawer("kc:d40a", "W", 3.205, 3.605, 0.12, 0.47, "drawer 40"); drawer("kc:d40b", "W", 3.205, 3.605, 0.49, TH - 0.06, "drawer 40"); sink(0.30, 4.955, false); hob(0.30, 4.355, false);
+    //     pull-out 15 | sink 60 | hob 60 over drawers | dishwasher 45  → runs y 5.405 → 3.605, then the bar (as in B)
+    //     owner 2026-12-06: C made more like B — bar off the run end (the 40 cm drawers went into the bar cabinets),
+    //     wall cabinets up to the ceiling
+    plinthW(3.605, Y0); wTop(3.605, Y0);
+    sink(0.30, 4.955, false); hob(0.30, 4.355, false);
     box(0.02, 5.255, Dp - 0.04, 0.15, 0.10, TH - 0.04, F, null);
     drawer("kc:p15", "W", 5.255, Y0, 0.12, TH - 0.06, "pull-out 15 (oil, trays)");
     hollowW(4.655, 5.255, 0.10, TH - 0.04, [0.45]);
@@ -1435,9 +1440,9 @@ function addKitchen(WH) {
     const upper = (id, a, b, z0, z1, hingeA) => { hollowW(a, b, z0, z1, [(z0 + z1) / 2], 0.35);
       hingeA ? leaf(id, 0.361, a + 0.002, z0 + 0.01, z1 - 0.01, b - a - 0.004, -90, 8, F, "wall cabinet", -1)
              : leaf(id, 0.361, b - 0.002, z0 + 0.01, z1 - 0.01, b - a - 0.004, 90, -8, F, "wall cabinet", 1); };
-    upper("kc:u1", 5.03, Y0, 1.45, 2.25, true); upper("kc:u2", 4.655, 5.03, 1.45, 2.25, true);
-    upper("kc:u3", 4.055, 4.655, 1.62, 2.25, true); upper("kc:u4", 3.605, 4.055, 1.45, 2.25, true);
-    upper("kc:u5", 3.205, 3.605, 1.45, 2.25, true);   // all hinged on the north edge: no clashes
+    upper("kc:u1", 5.03, Y0, 1.45, TALL, true); upper("kc:u2", 4.655, 5.03, 1.45, TALL, true);
+    upper("kc:u3", 4.055, 4.655, 1.62, TALL, true); upper("kc:u4", 3.605, 4.055, 1.45, TALL, true);   // all hinged on the north edge
+    bar(3.605, "kc");
   }
   noBakeSince(n0);
 }
@@ -1564,7 +1569,7 @@ function build() {
   }
   items.forEach(it => addItem(it, WH));
   addFurniture(); addKitchen(WH);
-  document.getElementById("barstyle").disabled = KITCHEN !== "B";
+  document.getElementById("barstyle").disabled = KITCHEN !== "B" && KITCHEN !== "C";
   applyBake();
   world.traverse(o => { if (o.userData.ghost) o.visible = false; });   // parts replaced by another option (kept for the bake order)
   if (CUT) world.traverse(o => { if (o.isMesh && !o.userData.baked && o.material && !o.material.isMeshBasicMaterial) o.material.side = THREE.DoubleSide; });  // cut objects look solid, not hollow
