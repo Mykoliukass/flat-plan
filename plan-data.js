@@ -157,7 +157,7 @@ window.PLAN = {
     },
   },
 
-  /* Furniture + Kitchen B (default) for the 2D plan — same sizes/positions as plan3d.html addFurniture() / addKitchen("B")
+  /* Furniture + Kitchen A (default; called B until 2026-12-06) for the 2D plan — same sizes/positions as plan3d.html addFurniture() / addKitchen("B")
      (bar in the default "fluted" style). Drawn by drawFurniture() in plan-render.js. Owner 2026-12-06. */
   furniture: [
     // living room
@@ -167,7 +167,7 @@ window.PLAN = {
     { k:"bed",    x:3.85, y:0.69, w:2.12, h:1.72, label:"bed 160×200" },
     { k:"unit",   x:3.85, y:0.23, w:0.40, h:0.45, label:"stand", small:true },
     { k:"unit",   x:3.85, y:2.42, w:0.40, h:0.45, label:"stand", small:true },
-    // kitchen B — wall cabinets first (dashed, 35 deep), base units drawn over them
+    // kitchen A — wall cabinets first (dashed, 35 deep), base units drawn over them
     { k:"upper",  x:0,    y:5.655, w:1.50, h:0.35 },
     { k:"upper",  x:0,    y:3.605, w:0.35, h:2.05 },
     { k:"poly",   pts:[[0,5.105],[0.62,5.105],[0.62,5.405],[0.90,5.405],[0.90,6.005],[0,6.005]], at:[0.33,5.62], label:"corner cab" },
