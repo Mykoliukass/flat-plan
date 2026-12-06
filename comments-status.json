@@ -52,5 +52,23 @@
     "date": "2026-11-24",
     "decision": "Agreed — big tiles on the narrow strip by default.",
     "note": "\"Strip by wood wall\" menu: big tiles / small tiles 2-row band / small tiles to the ceiling."
+  },
+  "15": {
+    "status": "done",
+    "date": "2026-12-06",
+    "decision": "Agreed — the bar now ends in line with the corridor wall.",
+    "note": "Kitchen B bar: 2.23 m long from the window wall (1.6 m past the unit fronts) × 55 cm; stools moved along. Also on the Blocks page (Kitchen B)."
+  },
+  "16": {
+    "status": "done",
+    "date": "2026-12-06",
+    "decision": "Agreed — wall cabinets go up to the ceiling with no gap.",
+    "note": "Kitchen B: the window-wall cabinets now start at 1.55 m like the kitchen-wall ones (1.62 above the hood) and go to the ceiling; the run continues into the corner and meets the kitchen-wall cabinets."
+  },
+  "17": {
+    "status": "done",
+    "date": "2026-12-06",
+    "decision": "Answered: the bar is 55 cm deep.",
+    "note": "Top at 90 cm (worktop height). After #15 it is 2.23 m long measured from the window wall, i.e. 1.6 m sticking out past the cabinet fronts."
   }
 }

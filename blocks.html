@@ -194,10 +194,11 @@ function kitchenBlocks(which) {
     S(1.5, 2.095, TALL, "fridge", APP);
     S(0, 0.62, 0.62, "appliance garage", T, TH, 0.4); S(0, 1.5, TALL - 1.55, "wall cab", UP, 1.55, 0.35);
     W(4.805, Y0, TH, "corner drawers", BASE); W(4.205, 4.805, TH, "oven + hob", BASE); W(3.605, 4.205, TH, "drawers", BASE);
-    W(4.805, Y0, 0.8, "wall cab", UP, 1.45, 0.35); W(4.205, 4.805, 0.63, "wall cab", UP, 1.62, 0.35); W(3.605, 4.205, 0.8, "wall cab", UP, 1.45, 0.35);
-    W(4.205, 4.805, 0.07, "hood", DARK, 1.55, 0.4);
-    out.push({ x: 0.81, y: 3.33, w: 1.62, d: 0.55, h: TH, z: 0, rot: 0, c: T, n: "bar", k: which });                    // 1 m past the unit fronts
-    [0.95, 1.40].forEach(x => out.push({ x, y: 2.93, w: 0.4, d: 0.4, h: 0.8, z: 0, rot: 0, c: COLORS[4], n: "stool", k: which }));
+    // comments #15/#16 (2026-12-06): wall cabs to the ceiling from 1.55, meeting the kitchen-wall ones (no corner gap); bar to x 2.225
+    W(4.805, 5.655, TALL - 1.55, "wall cab", UP, 1.55, 0.35); W(4.205, 4.805, TALL - 1.62, "wall cab", UP, 1.62, 0.35);
+    W(3.605, 4.205, TALL - 1.55, "wall cab", UP, 1.55, 0.35); W(4.205, 4.805, 0.07, "hood", DARK, 1.55, 0.4);
+    out.push({ x: 1.1125, y: 3.33, w: 2.225, d: 0.55, h: TH, z: 0, rot: 0, c: T, n: "bar", k: which });                 // ends in line with the corridor wall
+    [1.05, 1.55].forEach(x => out.push({ x, y: 2.93, w: 0.4, d: 0.4, h: 0.8, z: 0, rot: 0, c: COLORS[4], n: "stool", k: which }));
   } else {
     S(0, 0.6, TALL, "pantry", T); S(0.6, 1.2, TALL, "oven tower", T); S(1.2, 1.8, TALL, "fridge", APP); S(1.8, 2.095, TALL, "larder", T);
     W(5.255, Y0, TH, "pull-out", BASE); W(4.655, 5.255, TH, "sink", BASE); W(4.055, 4.655, TH, "hob", BASE);
