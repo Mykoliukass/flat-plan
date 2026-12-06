@@ -50,7 +50,7 @@
     <div class="row"><button id="rot">⟳ Turn 90°</button><button id="dup">⧉ Copy</button><button id="del">🗑</button></div>
   </div>
   <span class="cap">Kitchen</span>
-  <button id="kitchen" style="width:100%">🍳 Put the kitchen in (Kitchen C)</button>
+  <div class="row"><button id="kitchenB" style="flex:1">🍳 Kitchen B</button><button id="kitchenC" style="flex:1">🍳 Kitchen C</button></div>
   <span class="cap">View</span>
   <div class="row"><label style="flex-direction:row;gap:6px;color:var(--ink);font-size:13px"><input id="low" type="checkbox"> Low walls (1 m)</label></div>
   <div class="row"><button id="top">Top view</button><button id="persp">3D view</button><button id="clear">Clear all</button></div>
@@ -175,26 +175,36 @@ addEventListener("keydown", e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tag
   if (e.key.toLowerCase() === "r" && sel >= 0) document.getElementById("rot").click();
   if (e.key === "Escape") select(-1); });
 
-/* ---- kitchen C from the 3D view as plain blocks (owner, 2026-12-06) — every unit is its own block, so it can be
-   moved, resized, lifted or deleted like any other. Same sizes as plan3d.html addKitchen() "C". ---- */
-function kitchenBlocks() {
+/* ---- kitchens B and C from the 3D view as plain blocks (owner, 2026-12-06) — every unit is its own block, so it can be
+   moved, resized, lifted or deleted like any other. Same sizes as plan3d.html addKitchen() "B" (bar = default fluted style) and "C". ---- */
+function kitchenBlocks(which) {
   const out = [], TALL = 2.7, TH = 0.9, Y0 = 6.005 - 0.6;
-  const S = (a, b, h, n, c) => out.push({ x: r2((a + b) / 2), y: r2(Y0 + 0.3), w: r2(b - a), d: 0.6, h, z: 0, rot: 0, c, n, k: 1 });   // kitchen wall
-  const W = (a, b, h, n, c, z = 0, dp = 0.6) => out.push({ x: r2(dp / 2), y: r2((a + b) / 2), w: dp, d: r2(b - a), h: r2(h), z, rot: 0, c, n, k: 1 });  // west wall
-  S(0, 0.6, TALL, "pantry", COLORS[0]); S(0.6, 1.2, TALL, "oven tower", COLORS[0]);
-  S(1.2, 1.8, TALL, "fridge", COLORS[5]); S(1.8, 2.095, TALL, "larder", COLORS[0]);
-  W(5.255, Y0, TH, "pull-out", COLORS[3]); W(4.655, 5.255, TH, "sink", COLORS[3]); W(4.055, 4.655, TH, "hob", COLORS[3]);
-  W(3.605, 4.055, TH, "dishwasher", COLORS[3]); W(3.205, 3.605, TH, "drawers", COLORS[3]);
-  W(5.03, Y0, 0.8, "wall cab", COLORS[1], 1.45, 0.35); W(4.655, 5.03, 0.8, "wall cab", COLORS[1], 1.45, 0.35);
-  W(4.055, 4.655, 0.63, "wall cab", COLORS[1], 1.62, 0.35); W(3.605, 4.055, 0.8, "wall cab", COLORS[1], 1.45, 0.35);
-  W(3.205, 3.605, 0.8, "wall cab", COLORS[1], 1.45, 0.35); W(4.055, 4.655, 0.07, "hood", COLORS[6], 1.55, 0.4);
+  const T = COLORS[0], BASE = COLORS[3], UP = COLORS[1], APP = COLORS[5], DARK = COLORS[6];
+  const S = (a, b, h, n, c, z = 0, dp = 0.6) => out.push({ x: r2((a + b) / 2), y: r2(6.005 - dp / 2), w: r2(b - a), d: dp, h: r2(h), z, rot: 0, c, n, k: which });  // kitchen wall
+  const W = (a, b, h, n, c, z = 0, dp = 0.6) => out.push({ x: r2(dp / 2), y: r2((a + b) / 2), w: dp, d: r2(b - a), h: r2(h), z, rot: 0, c, n, k: which });     // west wall
+  if (which === "B") {
+    S(0, 0.6, TH, "blind corner", BASE); S(0.6, 1.05, TH, "dishwasher", BASE); S(1.05, 1.5, TH, "sink", BASE);
+    S(1.5, 2.095, TALL, "fridge", APP);
+    S(0, 0.62, 0.62, "appliance garage", T, TH, 0.4); S(0, 1.5, TALL - 1.55, "wall cab", UP, 1.55, 0.35);
+    W(4.805, Y0, TH, "corner drawers", BASE); W(4.205, 4.805, TH, "oven + hob", BASE); W(3.605, 4.205, TH, "drawers", BASE);
+    W(4.805, Y0, 0.8, "wall cab", UP, 1.45, 0.35); W(4.205, 4.805, 0.63, "wall cab", UP, 1.62, 0.35); W(3.605, 4.205, 0.8, "wall cab", UP, 1.45, 0.35);
+    W(4.205, 4.805, 0.07, "hood", DARK, 1.55, 0.4);
+    out.push({ x: 0.81, y: 3.33, w: 1.62, d: 0.55, h: TH, z: 0, rot: 0, c: T, n: "bar", k: which });                    // 1 m past the unit fronts
+    [0.95, 1.40].forEach(x => out.push({ x, y: 2.93, w: 0.4, d: 0.4, h: 0.8, z: 0, rot: 0, c: COLORS[4], n: "stool", k: which }));
+  } else {
+    S(0, 0.6, TALL, "pantry", T); S(0.6, 1.2, TALL, "oven tower", T); S(1.2, 1.8, TALL, "fridge", APP); S(1.8, 2.095, TALL, "larder", T);
+    W(5.255, Y0, TH, "pull-out", BASE); W(4.655, 5.255, TH, "sink", BASE); W(4.055, 4.655, TH, "hob", BASE);
+    W(3.605, 4.055, TH, "dishwasher", BASE); W(3.205, 3.605, TH, "drawers", BASE);
+    W(5.03, Y0, 0.8, "wall cab", UP, 1.45, 0.35); W(4.655, 5.03, 0.8, "wall cab", UP, 1.45, 0.35);
+    W(4.055, 4.655, 0.63, "wall cab", UP, 1.62, 0.35); W(3.605, 4.055, 0.8, "wall cab", UP, 1.45, 0.35);
+    W(3.205, 3.605, 0.8, "wall cab", UP, 1.45, 0.35); W(4.055, 4.655, 0.07, "hood", DARK, 1.55, 0.4);
+  }
   return out;
 }
-document.getElementById("kitchen").onclick = () => {
-  const had = blocks.some(b => b.k);
-  if (had && !confirm("Put the kitchen back as it is in the 3D view? Your changes to the kitchen blocks will be lost (other blocks stay).")) return;
-  blocks = blocks.filter(b => !b.k).concat(kitchenBlocks()); sel = -1; changed(); showSel();
-};
+["B", "C"].forEach(which => document.getElementById("kitchen" + which).onclick = () => {
+  if (blocks.some(b => b.k) && !confirm(`Put Kitchen ${which} in as it is in the 3D view? The kitchen blocks there now (and your changes to them) will be replaced; other blocks stay.`)) return;
+  blocks = blocks.filter(b => !b.k).concat(kitchenBlocks(which)); sel = -1; changed(); showSel();
+});
 
 /* ---- pick + drag on the floor ---- */
 { const cv = renderer.domElement, rc = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
