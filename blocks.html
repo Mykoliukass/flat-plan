@@ -190,15 +190,15 @@ function kitchenBlocks(which) {
   const S = (a, b, h, n, c, z = 0, dp = 0.6) => out.push({ x: r2((a + b) / 2), y: r2(6.005 - dp / 2), w: r2(b - a), d: dp, h: r2(h), z, rot: 0, c, n, k: which });  // kitchen wall
   const W = (a, b, h, n, c, z = 0, dp = 0.6) => out.push({ x: r2(dp / 2), y: r2((a + b) / 2), w: dp, d: r2(b - a), h: r2(h), z, rot: 0, c, n, k: which });     // west wall
   if (which === "B") {
-    S(0, 0.9, TH, "corner cab (L)", BASE); W(5.255, Y0, TH, "corner cab (L)", BASE); S(0.9, 1.5, TH, "sink", BASE);   // comment #19
+    S(0, 0.9, TH, "corner cab (L)", BASE); W(5.105, Y0, TH, "corner cab (L)", BASE); S(0.9, 1.5, TH, "sink", BASE);   // comment #19
     S(1.5, 2.095, 1.9, "fridge (stainless)", APP); S(1.5, 2.095, TALL - 1.92, "cab above fridge", T, 1.92);   // comment #18
     // comment #20: no appliance garage; microwave 59.5 × 34.7 × 38.8 built into the wall cabinets right of the corner
     S(0, 0.35, TALL - 1.55, "wall cab", UP, 1.55, 0.35); S(0.35, 0.945, 0.388, "microwave", DARK, 1.55, 0.35);
     S(0.35, 0.945, TALL - 1.942, "cab above microwave", UP, 1.942, 0.35); S(0.945, 1.5, TALL - 1.55, "wall cab", UP, 1.55, 0.35);
-    W(4.655, 5.255, TH, "oven + hob", BASE); W(4.205, 4.655, TH, "dishwasher", BASE); W(3.605, 4.205, TH, "drawers", BASE);
+    W(4.505, 5.105, TH, "oven + hob", BASE); W(4.055, 4.505, TH, "dishwasher", BASE); W(3.605, 4.055, TH, "drawers", BASE);
     // comments #15/#16 (2026-12-06): wall cabs to the ceiling from 1.55, meeting the kitchen-wall ones (no corner gap); bar to x 2.225
-    W(5.255, 5.655, TALL - 1.55, "wall cab", UP, 1.55, 0.35); W(4.655, 5.255, TALL - 1.62, "wall cab", UP, 1.62, 0.35);
-    W(3.605, 4.655, TALL - 1.55, "wall cab", UP, 1.55, 0.35); W(4.655, 5.255, 0.07, "hood", DARK, 1.55, 0.4);
+    W(5.105, 5.655, TALL - 1.55, "wall cab", UP, 1.55, 0.35); W(4.505, 5.105, TALL - 1.62, "wall cab", UP, 1.62, 0.35);
+    W(3.605, 4.505, TALL - 1.55, "wall cab", UP, 1.55, 0.35); W(4.505, 5.105, 0.07, "hood", DARK, 1.55, 0.4);
     out.push({ x: 1.1125, y: 3.33, w: 2.225, d: 0.55, h: TH, z: 0, rot: 0, c: T, n: "bar", k: which });                 // ends in line with the corridor wall
     [1.05, 1.55].forEach(x => out.push({ x, y: 2.93, w: 0.4, d: 0.4, h: 0.8, z: 0, rot: 0, c: COLORS[4], n: "stool", k: which }));
   } else {
