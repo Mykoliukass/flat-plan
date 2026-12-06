@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flat 60 Blocks</title>
+<style>
+  :root { --bg:#fafaf7; --ink:#1d1d1b; --muted:#8a8a84; --wall:#1d1d1b; --room:#ffffff;
+          --glass:#3a7bd5; --door:#d0542c; --shaft:#c9c6bd; --balc:#eef3ea; --grid:#ecebe5; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#eceae4; color:var(--ink); font:14px/1.4 system-ui, sans-serif; }
+  #panel { position:fixed; top:10px; left:10px; z-index:2; width:236px; max-height:calc(100vh - 20px); overflow:auto;
+           background:rgba(250,250,247,.96); border:1px solid #dcdad2; border-radius:12px; padding:12px; box-shadow:0 2px 10px rgba(0,0,0,.08); }
+  h1 { font-size:15px; margin:0 0 4px; }
+  summary { cursor:pointer; margin-bottom:6px; }
+  nav { display:flex; gap:10px; font-size:13px; margin-bottom:10px; } nav a { color:var(--ink); }
+  .cap { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:10px 0 4px; }
+  .row { display:flex; gap:6px; align-items:center; margin:4px 0; }
+  .row label { display:flex; flex-direction:column; font-size:11px; color:var(--muted); }
+  .row input[type=number] { width:58px; font:13px system-ui; padding:4px; border:1px solid #d3d1c9; border-radius:6px; }
+  input[type=text] { width:100%; box-sizing:border-box; font:13px system-ui; padding:5px; border:1px solid #d3d1c9; border-radius:6px; }
+  button { font:13px system-ui, sans-serif; padding:6px 10px; border:1px solid #d3d1c9; border-radius:8px; background:#fff; cursor:pointer; }
+  button.main { background:var(--ink); color:#fff; border-color:var(--ink); width:100%; margin-top:6px; }
+  .sw { width:24px; height:24px; padding:0; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px #c9c7bf; }
+  .sw.on { box-shadow:0 0 0 2px var(--ink); }
+  #sel[hidden] { display:none; }
+  #help { font-size:12px; color:var(--muted); margin-top:10px; }
+  #tip { position:fixed; pointer-events:none; background:#1d1d1b; color:#fff; padding:3px 7px; border-radius:4px; font-size:12px; display:none; z-index:3; }
+  @media (max-width: 640px) { #panel { width:auto; right:10px; max-height:45vh; } }
+</style>
+</head>
+<body>
+<details id="panel" open>
+  <summary><h1 style="display:inline">📦 Blocks</h1></summary>
+  <nav><a href="./">Home</a><a href="plan3d.html">3D view</a><a href="sketch.html">Sketch</a></nav>
+  <span class="cap">New block (cm)</span>
+  <div class="row"><label>Width<input id="nw" type="number" value="100" min="1" step="5"></label>
+    <label>Depth<input id="nd" type="number" value="60" min="1" step="5"></label>
+    <label>Height<input id="nh" type="number" value="90" min="1" step="5"></label></div>
+  <input id="nn" type="text" placeholder="Name (optional), e.g. wardrobe">
+  <div class="row" id="colors" style="margin-top:8px"></div>
+  <button class="main" id="add">＋ Add block</button>
+  <div id="sel" hidden>
+    <span class="cap">Selected block</span>
+    <input id="sn" type="text" placeholder="Name">
+    <div class="row"><label>Width<input id="sw_" type="number" min="1" step="5"></label>
+      <label>Depth<input id="sd" type="number" min="1" step="5"></label>
+      <label>Height<input id="sh" type="number" min="1" step="5"></label></div>
+    <div class="row"><label>Lift from floor<input id="sz" type="number" min="0" step="5"></label></div>
+    <div class="row" id="scolors"></div>
+    <div class="row"><button id="rot">⟳ Turn 90°</button><button id="dup">⧉ Copy</button><button id="del">🗑</button></div>
+  </div>
+  <span class="cap">View</span>
+  <div class="row"><label style="flex-direction:row;gap:6px;color:var(--ink);font-size:13px"><input id="low" type="checkbox"> Low walls (1 m)</label></div>
+  <div class="row"><button id="top">Top view</button><button id="persp">3D view</button><button id="clear">Clear all</button></div>
+  <div id="help">Click a block to select it, drag it to move (snaps to 5 cm). Drag empty space to turn the view, right-drag or two fingers to pan, scroll to zoom. Saved in this browser.</div>
+</details>
+<div id="tip"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="plan-data.js?v=2026-11-28"></script>
+<script src="plan-render.js?v=2026-12-06"></script>
+<script>
+/* Simple block planner (owner, 2026-12-06): plain boxes on the floor plan, no textures, no baked light.
+   Blocks are stored in plan metres: {x, y (centre), w, d, h, z (lift), rot (deg), c, n}. Three.js: plan x→x, y→z, height→y. */
+const KEY = "flat60-blocks", WALL_H = 2.7;
+const COLORS = ["#c9a27a", "#8fb3c9", "#9cc79a", "#e3b25b", "#d98c8c", "#b9b5ac", "#4a4a48"];
+let blocks = [], sel = -1, color = COLORS[0];
+try { const b = JSON.parse(localStorage.getItem(KEY) || "[]"); if (Array.isArray(b)) blocks = b; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(blocks)); } catch (e) {} };
+const r2 = v => Math.round(v * 100) / 100, snap = v => Math.round(v * 20) / 20;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio)); document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xeceae4);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 100);
+const controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b3a6, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.55); sun.position.set(-3, 8, -4); scene.add(sun);
+
+/* ---- the flat: floor plan drawn on the floor + plain walls ---- */
+{ // floor picture from the 2D plan renderer
+  const svgEl = document.createElementNS(NS, "svg"); svgEl.setAttribute("xmlns", NS);
+  svgEl.setAttribute("viewBox", `${VB.x} ${VB.y} ${VB.w} ${VB.h}`);
+  const PX = 2400, PY = Math.round(PX * VB.h / VB.w); svgEl.setAttribute("width", PX); svgEl.setAttribute("height", PY);
+  svgEl.setAttribute("font-family", "system-ui, -apple-system, Helvetica, Arial, sans-serif");
+  drawPlan(svgEl, { grid: true, bath: (() => { try { return localStorage.getItem("flat60-bath-v2") || Object.keys(PLAN.layouts.bathroom)[0]; } catch (e) { return Object.keys(PLAN.layouts.bathroom)[0]; } })() });
+  const st = document.createElementNS(NS, "style");
+  st.textContent = ":root{--ink:#1d1d1b;--muted:#8a8a84;--wall:#1d1d1b;--room:#fff;--glass:#3a7bd5;--door:#d0542c;--shaft:#c9c6bd;--balc:#eef3ea;--grid:#e2e0d8}"
+    + ".dim{font-size:.16px;fill:#8a8a84}.rname{font-size:.30px;font-weight:600}.rarea{font-size:.22px;fill:#8a8a84}";
+  svgEl.insertBefore(st, svgEl.firstChild);
+  const bg = document.createElementNS(NS, "rect"); [["x", VB.x], ["y", VB.y], ["width", VB.w], ["height", VB.h], ["fill", "#f3f1ec"]].forEach(([k, v]) => bg.setAttribute(k, v));
+  svgEl.insertBefore(bg, st.nextSibling);
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svgEl)], { type: "image/svg+xml" }));
+  const im = new Image();
+  im.onload = () => { const cv = document.createElement("canvas"); cv.width = PX; cv.height = PY; cv.getContext("2d").drawImage(im, 0, 0); URL.revokeObjectURL(url);
+    const tex = new THREE.CanvasTexture(cv); tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    floor.material = new THREE.MeshLambertMaterial({ map: tex }); };
+  im.src = url;
+}
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(VB.w, VB.h), new THREE.MeshLambertMaterial({ color: 0xf3f1ec }));
+floor.rotation.x = -Math.PI / 2; floor.position.set(VB.x + VB.w / 2, 0, VB.y + VB.h / 2); scene.add(floor);
+const walls = new THREE.Group(); scene.add(walls);
+function buildWalls() {
+  walls.clear(); const H = document.getElementById("low").checked ? 1.0 : WALL_H;
+  const wm = new THREE.MeshLambertMaterial({ color: 0xe6e3dc }), em = new THREE.LineBasicMaterial({ color: 0x77756e });
+  PLAN.walls.forEach(([x, y, w, d]) => { const g = new THREE.BoxGeometry(w, H, d), m = new THREE.Mesh(g, wm);
+    m.position.set(x + w / 2, H / 2, y + d / 2); walls.add(m);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), em); e.position.copy(m.position); walls.add(e); });
+  PLAN.shafts.forEach(poly => { const s = new THREE.Shape(poly.map(([x, y]) => new THREE.Vector2(x, -y)));
+    const g = new THREE.ExtrudeGeometry(s, { depth: H, bevelEnabled: false }); g.rotateX(-Math.PI / 2);
+    walls.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xcfcbc1 }))); walls.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), em)); });
+}
+document.getElementById("low").onchange = buildWalls; buildWalls();
+
+/* ---- blocks ---- */
+const blockGroup = new THREE.Group(); scene.add(blockGroup);
+function labelSprite(text) {
+  const cv = document.createElement("canvas"), x = cv.getContext("2d"); x.font = "600 44px system-ui, sans-serif";
+  const w = Math.ceil(x.measureText(text).width) + 28; cv.width = w; cv.height = 64;
+  x.font = "600 44px system-ui, sans-serif"; x.fillStyle = "rgba(29,29,27,.82)"; x.beginPath(); x.roundRect ? x.roundRect(0, 0, w, 64, 14) : x.rect(0, 0, w, 64); x.fill();
+  x.fillStyle = "#fff"; x.textBaseline = "middle"; x.fillText(text, 14, 33);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false }));
+  s.scale.set(w / 64 * 0.16, 0.16, 1); s.renderOrder = 10; return s;
+}
+function buildBlocks() {
+  blockGroup.clear();
+  blocks.forEach((b, i) => {
+    const g = new THREE.Group(); g.position.set(b.x, b.z || 0, b.y); g.rotation.y = -(b.rot || 0) * Math.PI / 180; g.userData.i = i;
+    const geo = new THREE.BoxGeometry(b.w, b.h, b.d);
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: b.c, transparent: true, opacity: 0.92 }));
+    m.position.y = b.h / 2; m.userData.i = i; g.add(m);
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: i === sel ? 0xffb000 : 0x3a3a38 }));
+    e.position.y = b.h / 2; g.add(e);
+    const lab = labelSprite(`${b.n ? b.n + " · " : ""}${Math.round(b.w * 100)}×${Math.round(b.d * 100)}×${Math.round(b.h * 100)}`);
+    lab.position.y = b.h + 0.14; g.add(lab);
+    if (i === sel) { const o = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.02, b.h + 0.02, b.d + 0.02), new THREE.MeshBasicMaterial({ color: 0xffb000, wireframe: true })); o.position.y = b.h / 2; g.add(o); }
+    blockGroup.add(g);
+  });
+}
+const cm = id => Math.max(0.01, (+document.getElementById(id).value || 0) / 100);
+function showSel() {
+  const p = document.getElementById("sel"); p.hidden = sel < 0; if (sel < 0) return;
+  const b = blocks[sel]; document.getElementById("sn").value = b.n || "";
+  document.getElementById("sw_").value = Math.round(b.w * 100); document.getElementById("sd").value = Math.round(b.d * 100);
+  document.getElementById("sh").value = Math.round(b.h * 100); document.getElementById("sz").value = Math.round((b.z || 0) * 100);
+  document.querySelectorAll("#scolors .sw").forEach(s => s.classList.toggle("on", s.dataset.c === b.c));
+}
+function select(i) { sel = i; buildBlocks(); showSel(); }
+function changed() { save(); buildBlocks(); }
+document.getElementById("add").onclick = () => {
+  const t = controls.target;                                            // drop it where the view is looking
+  blocks.push({ x: snap(Math.min(6.2, Math.max(0.3, t.x))), y: snap(Math.min(7.6, Math.max(0.3, t.z))), w: cm("nw"), d: cm("nd"), h: cm("nh"), z: 0, rot: 0,
+                c: color, n: document.getElementById("nn").value.trim() });
+  select(blocks.length - 1); save();
+};
+[["sn", (b, v) => b.n = v.trim()], ["sw_", (b, v) => b.w = Math.max(0.01, v / 100)], ["sd", (b, v) => b.d = Math.max(0.01, v / 100)],
+ ["sh", (b, v) => b.h = Math.max(0.01, v / 100)], ["sz", (b, v) => b.z = Math.max(0, v / 100)]].forEach(([id, f]) => {
+  document.getElementById(id).oninput = e => { if (sel < 0) return; f(blocks[sel], id === "sn" ? e.target.value : +e.target.value || 0); changed(); }; });
+document.getElementById("rot").onclick = () => { if (sel < 0) return; blocks[sel].rot = ((blocks[sel].rot || 0) + 90) % 360; changed(); };
+document.getElementById("dup").onclick = () => { if (sel < 0) return; const b = { ...blocks[sel] }; b.x = r2(b.x + 0.2); b.y = r2(b.y + 0.2); blocks.push(b); select(blocks.length - 1); save(); };
+const del = () => { if (sel < 0) return; blocks.splice(sel, 1); sel = -1; changed(); showSel(); };
+document.getElementById("del").onclick = del;
+document.getElementById("clear").onclick = () => { if (!blocks.length || !confirm("Remove all blocks?")) return; blocks = []; sel = -1; changed(); showSel(); };
+function swatches(box, onPick, isNew) {
+  COLORS.forEach((c, k) => { const s = document.createElement("button"); s.className = "sw" + (isNew && k === 0 ? " on" : ""); s.style.background = c; s.dataset.c = c; s.title = "Colour";
+    s.onclick = () => { box.querySelectorAll(".sw").forEach(x => x.classList.toggle("on", x === s)); onPick(c); }; box.appendChild(s); });
+}
+swatches(document.getElementById("colors"), c => color = c, true);
+swatches(document.getElementById("scolors"), c => { if (sel >= 0) { blocks[sel].c = c; changed(); } }, false);
+addEventListener("keydown", e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); del(); }
+  if (e.key.toLowerCase() === "r" && sel >= 0) document.getElementById("rot").click();
+  if (e.key === "Escape") select(-1); });
+
+/* ---- pick + drag on the floor ---- */
+{ const cv = renderer.domElement, rc = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  let drag = null, down = null;
+  const ndc = e => { const r = cv.getBoundingClientRect(); return new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); };
+  const hitBlock = e => { rc.setFromCamera(ndc(e), camera); const h = rc.intersectObjects(blockGroup.children, true).find(h => h.object.isMesh && h.object.userData.i != null); return h ? h.object.userData.i : -1; };
+  const onFloor = e => { rc.setFromCamera(ndc(e), camera); const p = new THREE.Vector3(); return rc.ray.intersectPlane(plane, p) ? p : null; };
+  cv.addEventListener("pointerdown", e => {
+    down = [e.clientX, e.clientY]; if (e.button !== 0) return;
+    const i = hitBlock(e); if (i < 0) return;
+    const p = onFloor(e); if (!p) return;
+    if (i !== sel) select(i);
+    drag = { i, dx: blocks[i].x - p.x, dy: blocks[i].y - p.z, id: e.pointerId, moved: false };
+    controls.enabled = false; cv.setPointerCapture(e.pointerId); e.stopImmediatePropagation();
+  }, true);
+  cv.addEventListener("pointermove", e => {
+    if (drag && e.pointerId === drag.id) { const p = onFloor(e); if (!p) return; const b = blocks[drag.i];
+      const nx = snap(p.x + drag.dx), ny = snap(p.z + drag.dy); if (nx !== b.x || ny !== b.y) { b.x = nx; b.y = ny; drag.moved = true; blockGroup.children[drag.i].position.set(nx, b.z || 0, ny); } return; }
+    const i = hitBlock(e); cv.style.cursor = i >= 0 ? "grab" : "";
+  });
+  const end = e => { if (drag && e.pointerId === drag.id) { if (drag.moved) save(); drag = null; controls.enabled = true; return; }
+    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5 && e.button === 0 && hitBlock(e) < 0) select(-1); down = null; };
+  cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+}
+
+/* ---- views ---- */
+const fit = () => Math.max(1, 1.25 / camera.aspect);                    // step back on tall/narrow screens
+function view3d() { const k = fit(); camera.position.set(3.2, 8.5 * k, 3.9 + 7.6 * k); controls.target.set(3.2, 0, 3.9); controls.update(); }
+function viewTop() { camera.position.set(3.2, 13 * fit(), 3.95); controls.target.set(3.2, 0, 3.9); controls.update(); }
+document.getElementById("persp").onclick = view3d; document.getElementById("top").onclick = viewTop;
+function resize() { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize(); view3d(); buildBlocks();
+if (innerWidth < 640 && blocks.length) document.getElementById("panel").open = false;   // phones: show the flat first
+(function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+</script>
+</body>
+</html>
