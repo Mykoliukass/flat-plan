@@ -50,7 +50,7 @@
     <div class="row"><button id="rot">⟳ Turn 90°</button><button id="dup">⧉ Copy</button><button id="del">🗑</button></div>
   </div>
   <span class="cap">Kitchen</span>
-  <div class="row"><button id="kitchenB" style="flex:1">🍳 Kitchen A</button><button id="kitchenC" style="flex:1">🍳 Kitchen B</button></div>
+  <div class="row"><button id="kitchenA" style="flex:1">🍳 Kitchen A</button><button id="kitchenB" style="flex:1">🍳 Kitchen B</button><button id="kitchenC" style="flex:1">🍳 Kitchen C</button></div>
   <span class="cap">View</span>
   <div class="row"><label style="flex-direction:row;gap:6px;color:var(--ink);font-size:13px"><input id="low" type="checkbox"> Low walls (1 m)</label></div>
   <div class="row"><button id="top">Top view</button><button id="persp">3D view</button><button id="clear">Clear all</button></div>
@@ -183,13 +183,19 @@ addEventListener("keydown", e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tag
   if (e.key === "Escape") select(-1); });
 
 /* ---- kitchens B and C from the 3D view as plain blocks (owner, 2026-12-06) — every unit is its own block, so it can be
-   moved, resized, lifted or deleted like any other. Same sizes as plan3d.html addKitchen() "B" (bar = default fluted style) and "C". ---- */
+   moved, resized, lifted or deleted like any other. Same sizes as plan3d.html addKitchen() "A", "B" and "C" (bar = default fluted style).
+   Kitchens were renamed 2026-12-06 (old B → A, old C → B, new C); renamed here 2026-12-07. ---- */
 function kitchenBlocks(which) {
   const out = [], TALL = 2.7, TH = 0.9, Y0 = 6.005 - 0.6;
   const T = COLORS[0], BASE = COLORS[3], UP = COLORS[1], APP = COLORS[5], DARK = COLORS[6];
   const S = (a, b, h, n, c, z = 0, dp = 0.6) => out.push({ x: r2((a + b) / 2), y: r2(6.005 - dp / 2), w: r2(b - a), d: dp, h: r2(h), z, rot: 0, c, n, k: which });  // kitchen wall
   const W = (a, b, h, n, c, z = 0, dp = 0.6) => out.push({ x: r2(dp / 2), y: r2((a + b) / 2), w: dp, d: r2(b - a), h: r2(h), z, rot: 0, c, n, k: which });     // west wall
-  if (which === "B") {
+  const bar = (BY1, BD) => {            // shared bar (fluted style): top, walnut support at the end, 2 stools each side
+    out.push({ x: 1.1125, y: r2(BY1 - BD / 2), w: 2.225, d: BD, h: 0.03, z: 0.87, rot: 0, c: T, n: "bar top", k: which });
+    out.push({ x: 2.175, y: r2(BY1 - BD / 2), w: 0.1, d: r2(BD - 0.08), h: 0.87, z: 0, rot: 0, c: T, n: "bar support", k: which });
+    [1.05, 1.55].forEach(x => out.push({ x, y: r2(BY1 - BD - 0.12), w: 0.4, d: 0.4, h: 0.8, z: 0, rot: 0, c: COLORS[4], n: "stool", k: which }));
+    [1.05, 1.55].forEach(x => out.push({ x, y: r2(BY1 + 0.10), w: 0.4, d: 0.4, h: 0.8, z: 0, rot: 0, c: COLORS[4], n: "stool", k: which })); };
+  if (which === "A") {
     S(0, 0.9, TH, "corner cab (L)", BASE); W(5.105, Y0, TH, "corner cab (L)", BASE); S(0.9, 1.5, TH, "sink", BASE);   // comment #19
     S(1.5, 2.095, 1.9, "fridge (stainless)", APP); S(1.5, 2.095, TALL - 1.92, "cab above fridge", T, 1.92);   // comment #18
     // comment #20: no appliance garage; microwave 59.5 × 34.7 × 38.8 built into the wall cabinets right of the corner
@@ -200,21 +206,30 @@ function kitchenBlocks(which) {
     W(5.105, 5.655, TALL - 1.55, "wall cab", UP, 1.55, 0.35); W(4.505, 5.105, TALL - 1.55, "wall cab + hood", UP, 1.55, 0.35);
     W(3.605, 4.505, TALL - 1.55, "wall cab", UP, 1.55, 0.35);
     // bar top 70 deep (owner 2026-12-06), open underneath (cabinets removed 2026-12-07); stools both sides
-    out.push({ x: 1.1125, y: 3.255, w: 2.225, d: 0.7, h: 0.03, z: 0.87, rot: 0, c: T, n: "bar top", k: which });       // ends in line with the corridor wall
-    out.push({ x: 2.175, y: 3.255, w: 0.1, d: 0.62, h: 0.87, z: 0, rot: 0, c: T, n: "bar support", k: which });
-    [1.05, 1.55].forEach(x => out.push({ x, y: 2.785, w: 0.4, d: 0.4, h: 0.8, z: 0, rot: 0, c: COLORS[4], n: "stool", k: which }));
-    [1.05, 1.55].forEach(x => out.push({ x, y: 3.705, w: 0.4, d: 0.4, h: 0.8, z: 0, rot: 0, c: COLORS[4], n: "stool", k: which }));
-  } else {
-    S(0, 0.6, TALL, "pantry", T); S(0.6, 1.2, TALL, "oven tower", T); S(1.2, 1.8, TALL, "fridge", APP); S(1.8, 2.095, TALL, "larder", T);
-    W(5.255, Y0, TH, "pull-out", BASE); W(4.655, 5.255, TH, "sink", BASE); W(4.055, 4.655, TH, "hob", BASE);
-    W(3.605, 4.055, TH, "dishwasher", BASE); W(3.205, 3.605, TH, "drawers", BASE);
-    W(5.03, Y0, 0.8, "wall cab", UP, 1.45, 0.35); W(4.655, 5.03, 0.8, "wall cab", UP, 1.45, 0.35);
-    W(4.055, 4.655, 0.8, "wall cab + hood", UP, 1.45, 0.35); W(3.605, 4.055, 0.8, "wall cab", UP, 1.45, 0.35);
-    W(3.205, 3.605, 0.8, "wall cab", UP, 1.45, 0.35);
+    bar(3.605, 0.70);
+  } else if (which === "B") {          // whole kitchen wall tall, sink + hob + DW on the west wall
+    S(0, 0.6, TALL, "pantry", T); S(0.6, 1.2, TALL, "oven + microwave tower", T);
+    S(1.2, 1.8, 1.9, "fridge", APP); S(1.2, 1.8, TALL - 1.92, "cab above fridge", T, 1.92); S(1.8, 2.095, TALL, "larder 30", T);
+    W(5.255, Y0, TH, "pull-out", BASE); W(4.655, 5.255, TH, "sink", BASE); W(4.055, 4.655, TH, "hob + drawers", BASE);
+    W(3.605, 4.055, TH, "dishwasher", BASE);
+    W(5.03, Y0, TALL - 1.45, "wall cab", UP, 1.45, 0.35); W(4.655, 5.03, TALL - 1.45, "wall cab", UP, 1.45, 0.35);
+    W(4.055, 4.655, TALL - 1.45, "wall cab + hood", UP, 1.45, 0.35); W(3.605, 4.055, TALL - 1.45, "wall cab", UP, 1.45, 0.35);
+    bar(3.605, 0.70);
+  } else {                               // C: like A, oven + hob on the kitchen wall, DW + sink on the west wall, magic corner
+    S(0, 0.6, TH, "corner cab 100", BASE); W(5.005, Y0, TH, "corner cab 100", BASE);
+    S(0.6, 1.2, TH, "oven + hob", BASE); S(1.2, 1.5, TH, "cab 30", BASE);
+    S(1.5, 2.095, 1.9, "fridge (stainless)", APP); S(1.5, 2.095, TALL - 1.92, "cab above fridge", T, 1.92);
+    S(0, 0.6, TALL - 1.55, "wall cab", UP, 1.55, 0.35); S(0.6, 1.2, TALL - 1.55, "wall cab + hood", UP, 1.55, 0.35);
+    S(1.2, 1.5, TALL - 1.55, "wall cab", UP, 1.55, 0.35);
+    W(4.555, 5.005, TH, "dishwasher", BASE); W(3.955, 4.555, TH, "sink", BASE); W(3.505, 3.955, TH, "drawers", BASE);
+    W(5.005, 5.655, TALL - 1.55, "wall cab", UP, 1.55, 0.35); W(4.555, 5.005, TALL - 1.55, "wall cab", UP, 1.55, 0.35);
+    W(3.9575, 4.5525, 0.388, "microwave", DARK, 1.55, 0.35); W(3.955, 4.555, TALL - 1.942, "cab above microwave", UP, 1.942, 0.35);
+    W(3.505, 3.955, TALL - 1.55, "wall cab", UP, 1.55, 0.35);
+    bar(3.505, 0.60);
   }
   return out;
 }
-["B", "C"].forEach(which => document.getElementById("kitchen" + which).onclick = () => {
+["A", "B", "C"].forEach(which => document.getElementById("kitchen" + which).onclick = () => {
   bigChange(blocks.filter(b => !b.k).concat(kitchenBlocks(which)), "kitchen " + which);
 });
 
