@@ -179,11 +179,10 @@ window.PLAN = {
     { k:"hob",    x:0.045,y:4.515, w:0.51, h:0.58, label:"hob / oven" },
     { k:"unit",   x:0,    y:4.055, w:0.62, h:0.45, label:"DW", small:true },
     { k:"unit",   x:0,    y:3.605, w:0.62, h:0.45, label:"drawers", small:true },
-    // bar: 70 deep top, 40-deep cabinets underneath (doors to the kitchen), fluted walnut support at the end, 4 stools
+    // bar: 70 deep top (open underneath), fluted walnut support at the end, 4 stools
     { k:"unit",   x:0,    y:2.905, w:2.225,h:0.70, label:"", fill:"#efece6" },
-    { k:"upper",  x:0.62, y:3.005, w:1.485,h:0.40 },
     { k:"unit",   x:2.125,y:2.945, w:0.10, h:0.62, label:"", fill:"#6b4a33" },
-    { k:"note",   x:1.30, y:3.24,  label:"bar 2.23 × 0.70 · cabinets under" },
+    { k:"note",   x:1.30, y:3.24,  label:"bar 2.23 × 0.70" },
     { k:"stool",  cx:1.05, cy:2.785 }, { k:"stool", cx:1.55, cy:2.785 },
     { k:"stool",  cx:1.05, cy:3.705 }, { k:"stool", cx:1.55, cy:3.705 },
   ],
