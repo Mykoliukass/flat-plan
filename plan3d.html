@@ -81,6 +81,7 @@
       <option value="fluted">Bar: fluted wood support + light top</option>
       <option value="block">Bar: solid oak block with slats</option>
       <option value="shelves">Bar: bar-height table with open shelves</option>
+      <option value="none">Bar: none (no bar table)</option>
     </select>
   </div>
   <div class="grp"><span class="cap">Lighting</span>
@@ -1255,6 +1256,7 @@ function addKitchen(WH) {
   const plinthW = (a, b) => box(0, a, Dp - 0.07, b - a, 0, 0.10, PL);
   // bar off the end of the west run (shared by all kitchens; "Bar" menu: 3 styles); BY1 = y where the run ends
   const bar = (BY1, pre, BD = 0.70) => {
+    if (BARSTYLE === "none") return;                               // owner 2026-12-07: option without the bar
     // --- bar off the end of the west run: 1 m beyond the unit fronts, stools on the sofa side
     // comment #15 (2026-12-06): bar lengthened so its end lines up with the corridor (stub) wall, x = 2.225
     // owner 2026-12-06 (later): top 70 deep (grows towards the sofa), two more stools on the kitchen side
