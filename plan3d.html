@@ -726,11 +726,15 @@ const FLATFLOORS = {
   plain: { name: "Plain (layout only)" },
   hdark: { name: "Herringbone oak — smoked, dark", base: [84, 72, 59], spread: 7, grain: "44,36,28", light: "118,104,86", warm: "108,82,52", knot: "40,32,24" },
   hlight:{ name: "Herringbone oak — natural, light", base: [196, 176, 150], spread: 6, grain: "158,134,104", light: "214,198,176", warm: "184,152,112", knot: "120,92,64" },
+  // owner photos 2026-12-08, English herringbone (planks at 90°, 10 × 50 cm): rustic honey oak with knots, and a chocolate-brown oak
+  ehoney:{ name: "English herringbone oak — natural honey, rustic (photo)", plank: 0.10, base: [158, 124, 90], spread: 12, grain: "104,76,50", light: "196,166,128", warm: "170,128,84", knot: "72,46,26", knots: 0.35 },
+  echoc: { name: "English herringbone oak — chocolate brown (photo)", plank: 0.10, base: [90, 68, 57], spread: 9, grain: "56,38,28", light: "146,112,92", warm: "124,84,58", knot: "46,30,22", knots: 0.08 },
 };
 { const keep = seed; seed = 4421;
   const N = 5, PX = 1024, Wp = PX / (2 * N);                       // plank width in px (period = 2N plank widths = 1.2 m)
   Object.entries(FLATFLOORS).filter(([, c]) => c.base).forEach(([k, c]) => {
-    TEX["ff_" + k] = { u: 1.2, v: 1.2, t: canvasTex(PX, PX, (g) => {
+    const per = 2 * N * (c.plank || 0.12);                               // repeat in metres
+    TEX["ff_" + k] = { u: per, v: per, t: canvasTex(PX, PX, (g) => {
       g.fillStyle = `rgb(${c.base.join(",")})`; g.fillRect(0, 0, PX, PX);
       const plank = (x, y, w, h, horiz) => {
         const t = (rnd() - 0.5) * 2 * c.spread, col = c.base.map(v => Math.max(0, Math.min(255, v + t + (rnd() - 0.5) * 6)) | 0);
@@ -751,7 +755,7 @@ const FLATFLOORS = {
             }
             g.stroke();
           }
-          if (rnd() < 0.12) {                                                    // occasional small knot
+          if (rnd() < (c.knots || 0.12)) {                                       // occasional small knot
             const kq = len * (0.15 + rnd() * 0.7), ko = wid * (0.25 + rnd() * 0.5), r = 2 + rnd() * 4;
             g.fillStyle = `rgba(${c.knot},0.35)`; g.beginPath();
             g.ellipse(horiz ? X + kq : X + ko, horiz ? Y + ko : Y + kq, horiz ? r * 1.8 : r, horiz ? r : r * 1.8, 0, 0, Math.PI * 2); g.fill();
@@ -806,13 +810,6 @@ function pqBoard(g, c, pts, ang, PX) {
 }
 const rect4 = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
 const PQPAT = {
-  // basket weave: squares of 3 planks 10 × 30 cm, alternating direction → 0.6 m repeat
-  basket: { size: 0.6, draw(g, c, PX) {
-    const C = PX / 2, P = C / 3;
-    for (let cy = 0; cy < 2; cy++) for (let cx = 0; cx < 2; cx++) for (let i = 0; i < 3; i++)
-      (cx + cy) % 2 ? pqBoard(g, c, rect4(cx * C + i * P, cy * C, P, C), Math.PI / 2, PX)
-                    : pqBoard(g, c, rect4(cx * C, cy * C + i * P, C, P), 0, PX);
-  } },
   // Versailles panel ~1 m: mitred frame, checker of boards, diagonal lattice bands on top
   versailles: { size: 1.0, draw(g, c, PX) {
     const F = 80, I = PX - 2 * F, S = I / 4, B = 54;
@@ -840,10 +837,6 @@ const PQPAT = {
 };
 // menu entries: pattern + wood (+ 45° turn)
 const PQOPTS = {
-  basket_l:  { name: "Basket weave oak — natural, light", pat: "basket", wood: "l" },
-  basket_d:  { name: "Basket weave oak — smoked, dark", pat: "basket", wood: "d" },
-  dbasket_l: { name: "Diagonal basket weave oak — light", pat: "basket", wood: "l", rot: true },
-  dbasket_d: { name: "Diagonal basket weave oak — dark", pat: "basket", wood: "d", rot: true },
   vers_l:    { name: "Versailles panels oak — natural, light", pat: "versailles", wood: "l" },
   vers_d:    { name: "Versailles panels oak — smoked, dark", pat: "versailles", wood: "d" },
   diamond_r: { name: "Diamond panels — rosewood (photo)", pat: "diamond", wood: "r", rot: true },
@@ -1371,7 +1364,7 @@ function addKitchen(WH) {
     if (BARSTYLE === "none") return;
     // owner 2026-12-08 (later): 20 cm closer to the fridge, 20 cm shorter (1.60), 2 stools on each side → top overhangs both sides
     // owner 2026-12-08 (later): 70 wide, centre 10 cm towards the side run (x 1.45–2.15)
-    const XE = 2.15, ID = 0.70, XW = XE - ID, IY1 = Y0 - 0.80, IL = 1.60, IY0 = IY1 - IL, OV = 0.20;   // OV: knee overhang, each side
+    const XE = 2.15, ID = 0.70, XW = XE - ID, IY1 = Y0 - 0.80, IL = 1.20, IY0 = IY1 - IL, OV = 0.20;   // OV: knee overhang, each side
     const lab = "island " + IL.toFixed(2) + " × " + ID.toFixed(2) + " m (by the stub wall)";
     const kind = BARSTYLE, ZT = kind === "shelves" ? 1.02 : TH;
     if (kind === "fluted") {
