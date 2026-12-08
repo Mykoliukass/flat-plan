@@ -76,7 +76,7 @@
       <option value="A" selected>Kitchen A — fridge by the stub wall, corner cabinet, bar (default)</option>
       <option value="B">Kitchen B — whole wall tall, sink on the side, bar</option>
       <option value="C">Kitchen C — like A, but oven + hob by the fridge, dishwasher 45 + sink 60 on the side wall, magic-corner baskets</option>
-      <option value="D">Kitchen D — like C, longer side run (corner 110, drawers 80) + a separate island in line with the stub wall</option>
+      <option value="D">Kitchen D — like C, longer side run (corner 110, drawers 60) + a separate island in line with the stub wall</option>
     </select>
     <select autocomplete="off" id="barstyle" title="Bar style">
       <option value="fluted">Bar: fluted wood support + light top</option>
@@ -1304,17 +1304,18 @@ function addKitchen(WH) {
   // of the side run; the 4 stools stay together on the living-room side, facing the kitchen. Same "Bar" menu styles.
   const island = () => {
     if (BARSTYLE === "none") return;
-    const XE = 2.225, ID = 0.65, XW = XE - ID, IY1 = Y0 - 1.0, IL = 1.80, IY0 = IY1 - IL, OV = 0.25;   // OV: knee overhang
-    const lab = "island 1.80 × 0.65 m (in line with the stub wall)";
+    // owner 2026-12-08 (later): 20 cm closer to the fridge, 20 cm shorter (1.60), 2 stools on each side → top overhangs both sides
+    const XE = 2.225, ID = 0.65, XW = XE - ID, IY1 = Y0 - 0.80, IL = 1.60, IY0 = IY1 - IL, OV = 0.20;   // OV: knee overhang, each side
+    const lab = "island " + IL.toFixed(2) + " × " + ID.toFixed(2) + " m (in line with the stub wall)";
     const kind = BARSTYLE, ZT = kind === "shelves" ? 1.02 : TH;
     if (kind === "fluted") {
       box(XW, IY0, ID, IL, ZT - 0.03, ZT, 0xdcd7cf, lab + " — light stone-look top, 3 cm");
       const fl = S ? tmat(fluteKey("wood_walnut"), 0.4, ZT) : C.wood;
-      [IY0 + 0.04, IY1 - 0.10].forEach(y => box(XW + 0.04, y, ID - OV - 0.04, 0.06, 0, ZT - 0.03, fl, "island leg panel — fluted walnut"));
-      box(XW + 0.04, IY0 + 0.10, 0.02, IL - 0.20, 0.10, ZT - 0.03, fl, "island back panel — fluted walnut (kitchen side)");
+      [IY0 + 0.04, IY1 - 0.10].forEach(y => box(XW + OV, y, ID - 2 * OV, 0.06, 0, ZT - 0.03, fl, "island leg panel — fluted walnut"));
+      box(XW + OV, IY0 + 0.10, ID - 2 * OV, 0.02, 0.10, ZT - 0.03, fl, null);
     } else if (kind === "block") {
       box(XW, IY0, ID, IL, ZT - 0.04, ZT, S ? tmat("wood_oak", ID, IL) : C.wood, lab + " — oak top");
-      box(XW + 0.02, IY0 + 0.05, ID - OV - 0.02, IL - 0.10, 0, ZT - 0.04, S ? tmat(fluteKey("wood_oak", true), 1.0, ZT) : C.wood, "island block — oak with horizontal slats");
+      box(XW + OV, IY0 + 0.05, ID - 2 * OV, IL - 0.10, 0, ZT - 0.04, S ? tmat(fluteKey("wood_oak", true), 1.0, ZT) : C.wood, "island block — oak with horizontal slats");
     } else {
       const oak = S ? tmat("wood_whiteoak", ID, ZT) : C.wood;
       box(XW, IY0, ID, IL, ZT - 0.03, ZT, 0x2a2a2b, lab + " — dark top, 102 cm high");
@@ -1322,12 +1323,11 @@ function addKitchen(WH) {
       [0.04, 0.28, 0.52, 0.76].forEach(z => box(XW, IY0 + 0.02, ID, 0.28, z, z + 0.02, oak, "open shelf (living-room end)"));
       box(XW, IY1 - 0.04, ID, 0.04, 0, ZT - 0.03, oak, "island end panel (kitchen end)");
     }
-    for (let i = 0; i < 4; i++) {                       // stools side by side on the east side, backs to the living room
-      const n1 = world.children.length, sy = IY0 + 0.225 + i * 0.45;
+    [[XE + 0.10, 1], [XW - 0.10, -1]].forEach(([sx, side]) => [0, 1].forEach(i => {   // 2 stools on the living-room side, 2 on the kitchen side
+      const n1 = world.children.length, sy = IY0 + IL / 2 + (i - 0.5) * 0.50;
       stool(0, 0, kind, 1);
-      const g = new THREE.Group(); g.position.set(XE + 0.10, 0, sy); g.rotation.y = Math.PI / 2;
-      world.children.slice(n1).forEach(o => g.add(o)); world.add(g);
-    }
+      const g = new THREE.Group(); g.position.set(sx, 0, sy); g.rotation.y = side * Math.PI / 2;
+      world.children.slice(n1).forEach(o => g.add(o)); world.add(g); }));
   };
   // comment #21 (2026-12-07): integrated cooker hood — built into the wall cabinet above the hob (no pull-out visor);
   // only the steel underside with its grease filters shows, flush with the cabinet bottom at z
@@ -1438,7 +1438,7 @@ function addKitchen(WH) {
     // --- west wall: (corner cabinet 30 cm) | oven under the hob 60 | dishwasher 45 | drawers 45  → y 5.105 → 3.605
     //     (comment #19 moved the DW round the corner; owner 2026-12-06: oven ↔ DW swap, then pull-out 15 dropped and
     //      everything moved 30 cm along to make room for the corner cabinet's folding door)
-    const DA = KD ? 3.055 : 3.605 + WO, DB = 4.055 + WO;              // drawer unit (D: 80 wide, owner 2026-12-08)
+    const DA = KD ? 3.255 : 3.605 + WO, DB = 4.055 + WO;              // drawer unit (D: 60 wide, owner 2026-12-08)
     plinthW(DA, KC ? 5.005 + XO : Y0); wTop(DA, Y0);
     const dwAt = (a, w) => {                                   // integrated dishwasher with a drop-down door, a → a + w along the west wall
       hollowW(a, a + w, 0.10, TH - 0.04, []);
@@ -1484,8 +1484,7 @@ function addKitchen(WH) {
       box(wd + 0.001, m0 + 0.47, 0.003, 0.09, UZ0 + 0.10, UZ0 + MH - 0.10, 0x2a2e33, null);
       upper("kb:u3", 3.955 + XO, 4.555 + XO, UZ0 + MH + 0.004, TALL);
     }
-    if (KD) { upper("kb:u3b", DA, DA + 0.40, UZ0, TALL); upper("kb:u3c", DA + 0.40, DB, UZ0, TALL); }   // two 40 doors over the 80 drawers
-    else upper("kb:u3b", DA, DB, UZ0, TALL);
+    upper("kb:u3b", DA, DB, UZ0, TALL);
     if (KD) island();
     else bar(3.605 + WO, "kb", KC ? 0.60 : 0.70);         // C: bar top 10 cm narrower (60)
   } else if (KITCHEN === "B") {          // (was "Kitchen C" until 2026-12-06) whole kitchen wall tall (pantry, oven/microwave tower, French-door fridge); sink, DW + hob on the west wall
