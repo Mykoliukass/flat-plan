@@ -729,10 +729,13 @@ const FLATFLOORS = {
   // owner photos 2026-12-08, English herringbone (planks at 90°, 10 × 50 cm): rustic honey oak with knots, and a chocolate-brown oak
   ehoney:{ name: "English herringbone oak — natural honey, rustic (photo)", plank: 0.10, base: [158, 124, 90], spread: 12, grain: "104,76,50", light: "196,166,128", warm: "170,128,84", knot: "72,46,26", knots: 0.35 },
   echoc: { name: "English herringbone oak — chocolate brown (photo)", plank: 0.10, base: [90, 68, 57], spread: 9, grain: "56,38,28", light: "146,112,92", warm: "124,84,58", knot: "46,30,22", knots: 0.08 },
+  // owner photo 2026-12-08: wider planks (≈ 15 × 60, 1 : 4), cool dark taupe-brown, wire-brushed grain
+  etaupe:{ name: "Herringbone oak — dark taupe, brushed, 15 × 60 (photo)", plank: 0.15, n: 4, base: [80, 68, 58], spread: 10, grain: "40,33,27", light: "128,114,100", warm: "104,86,68", knot: "34,27,22", knots: 0.25 },
 };
 { const keep = seed; seed = 4421;
-  const N = 5, PX = 1024, Wp = PX / (2 * N);                       // plank width in px (period = 2N plank widths = 1.2 m)
+  const PX = 1024;
   Object.entries(FLATFLOORS).filter(([, c]) => c.base).forEach(([k, c]) => {
+    const N = c.n || 5, Wp = PX / (2 * N);                         // plank 1 × N; width in px (period = 2N plank widths)
     const per = 2 * N * (c.plank || 0.12);                               // repeat in metres
     TEX["ff_" + k] = { u: per, v: per, t: canvasTex(PX, PX, (g) => {
       g.fillStyle = `rgb(${c.base.join(",")})`; g.fillRect(0, 0, PX, PX);
