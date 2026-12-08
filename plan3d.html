@@ -1311,8 +1311,9 @@ function addKitchen(WH) {
     if (kind === "fluted") {
       box(XW, IY0, ID, IL, ZT - 0.03, ZT, 0xdcd7cf, lab + " — light stone-look top, 3 cm");
       const fl = S ? tmat(fluteKey("wood_walnut"), 0.4, ZT) : C.wood;
-      [IY0 + 0.04, IY1 - 0.10].forEach(y => box(XW + OV, y, ID - 2 * OV, 0.06, 0, ZT - 0.03, fl, "island leg panel — fluted walnut"));
-      box(XW + OV, IY0 + 0.10, ID - 2 * OV, 0.02, 0.10, ZT - 0.03, fl, null);
+      // owner 2026-12-08: 4 legs instead of 2 end panels — each panel split in three, the middle dropped, the outer thirds out to the corners
+      const LW = (ID - 2 * OV) / 3;
+      [IY0 + 0.04, IY1 - 0.10].forEach(y => [XW + 0.03, XE - 0.03 - LW].forEach(x => box(x, y, LW, 0.06, 0, ZT - 0.03, fl, "island leg — fluted walnut")));
     } else if (kind === "block") {
       box(XW, IY0, ID, IL, ZT - 0.04, ZT, S ? tmat("wood_oak", ID, IL) : C.wood, lab + " — oak top");
       box(XW + OV, IY0 + 0.05, ID - 2 * OV, IL - 0.10, 0, ZT - 0.04, S ? tmat(fluteKey("wood_oak", true), 1.0, ZT) : C.wood, "island block — oak with horizontal slats");
