@@ -730,7 +730,7 @@ const FLATFLOORS = {
   ehoney:{ name: "English herringbone oak — natural honey, rustic (photo)", plank: 0.10, base: [158, 124, 90], spread: 12, grain: "104,76,50", light: "196,166,128", warm: "170,128,84", knot: "72,46,26", knots: 0.35 },
   echoc: { name: "English herringbone oak — chocolate brown (photo)", plank: 0.10, base: [90, 68, 57], spread: 9, grain: "56,38,28", light: "146,112,92", warm: "124,84,58", knot: "46,30,22", knots: 0.08 },
   // owner photo 2026-12-08: wider planks (≈ 15 × 60, 1 : 4), cool dark taupe-brown, wire-brushed grain
-  etaupe:{ name: "Herringbone oak — dark taupe, brushed, 15 × 60 (photo)", plank: 0.15, n: 4, base: [80, 68, 58], spread: 10, grain: "40,33,27", light: "128,114,100", warm: "104,86,68", knot: "34,27,22", knots: 0.25 },
+  etaupe:{ name: "Herringbone oak — dark taupe, brushed, 15 × 60 (photo)", plank: 0.15, n: 4, base: [86, 67, 55], spread: 10, grain: "44,32,25", light: "134,110,92", warm: "116,84,62", knot: "36,26,20", knots: 0.25 },
 };
 { const keep = seed; seed = 4421;
   const PX = 1024;
@@ -770,10 +770,11 @@ const FLATFLOORS = {
         for (let i = 0; i < 26 * 7 + 4; i++) rnd();                              // advance once per plank
       };
       // herringbone tiling of 1 × N planks: lattice (1,1) and (N,-N); H_k = [k,k+N]×[k,k+1], V_k = [k,k+1]×[k+1,k+1+N]
-      for (let m = -3; m <= 3; m++) for (let kk = -2 * N; kk <= 2 * N; kk++) {
-        const bx = kk + m * N, by = kk - m * N;
-        plank(bx * Wp, by * Wp, N * Wp, Wp, true);
-        plank(bx * Wp, (by + 1) * Wp, Wp, N * Wp, false);
+      // owner 2026-12-08: each plank exactly once per texture repeat (the repeat holds 2N lattice cells: k·(1,1), k = 0 … 2N−1);
+      // drawing every lattice point painted the same plank several times in different shades → a patchwork of small pieces
+      for (let kk = 0; kk < 2 * N; kk++) {
+        plank(kk * Wp, kk * Wp, N * Wp, Wp, true);
+        plank(kk * Wp, (kk + 1) * Wp, Wp, N * Wp, false);
       }
     }) };
     MATP_EXTRA["ff_" + k] = { roughness: 0.75, rot: Math.PI / 4, tint: 0xc4c4c4 };   // matt lacquer: less sky sheen
