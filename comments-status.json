@@ -94,5 +94,47 @@
     "date": "2026-12-07",
     "decision": "Agreed — the cooker hood is integrated in every kitchen option.",
     "note": "The hood is now built into the wall cabinet above the hob, with no pull-out visor. The cabinet starts at the same height as the ones next to it, and only the steel underside with the filters shows."
+  },
+  "22": {
+    "status": "done",
+    "date": "2026-12-07",
+    "decision": "Done — the top drawer is for cutlery.",
+    "note": "Kitchen C (and A): the top drawer of the 45 cm stack is labelled for cutlery; hover shows its inside size."
+  },
+  "23": {
+    "status": "done",
+    "date": "2026-12-07",
+    "decision": "Done — the middle drawer is for spices and pasta; hover shows its size.",
+    "note": "Middle drawer is labelled for spices, pasta and dry goods. Hover shows its inside size (≈ 39 × 52 × 15 cm, w × d × h)."
+  },
+  "24": {
+    "status": "done",
+    "date": "2026-12-07",
+    "decision": "Done — the bottom drawer is for food containers.",
+    "note": "Bottom drawer is labelled for food containers, with its inside size on hover."
+  },
+  "25": {
+    "status": "done",
+    "date": "2026-12-07",
+    "decision": "Done — the sink cabinet holds the chemicals and bins.",
+    "note": "Kitchen C sink cabinet is labelled for cleaning chemicals and bins."
+  },
+  "26": {
+    "status": "done",
+    "date": "2026-12-07",
+    "decision": "Done — the corner holds a carousel for pots and pans; the door is hinged on the other side with a 1 cm gap.",
+    "note": "Kitchen C corner cabinet: a carousel (2 turning shelves Ø 54 cm) replaces the 4-basket system. The door is now hinged on the corner side, and a 1 cm filler before it lets it clear the oven front."
+  },
+  "27": {
+    "status": "done",
+    "date": "2026-12-07",
+    "decision": "Done — 2 big drawers for baking equipment instead of the door.",
+    "note": "Kitchen C 30 cm cabinet: 2 big drawers (inside ≈ 24 × 52 × 28 cm each) for baking tins, trays, racks, bowls, scales, rolling pin, etc."
+  },
+  "28": {
+    "status": "done",
+    "date": "2026-12-07",
+    "decision": "Done — the corner wall cabinet door opens to the other side.",
+    "note": "Kitchen C: the wall cabinet by the corner on the window wall is now hinged on the corner side."
   }
 }

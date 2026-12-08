@@ -1343,17 +1343,20 @@ function addKitchen(WH) {
       box(t, c0, Dp - t, t, z0, z1, F);                                                                // end panel
       [z0, z1 - t].forEach(z => box(t, c0 + t, Dp - t, 6.005 - c0 - 2 * t, z, z + t, F));               // bottom + top
       box(Dp - t, Y0, t, 6.005 - Y0 - t, z0, z1, F);                                                   // blind front (behind the oven unit)
-      const wire = 0xb9bcc0, basket = (g, x, y, w, d, z) => {                                          // wire basket, w along x, d along y
-        piece(g, x, y, w, d, z, z + 0.008, wire);
-        piece(g, x, y, w, 0.008, z, z + 0.09, wire); piece(g, x, y + d - 0.008, w, 0.008, z, z + 0.09, wire);
-        piece(g, x, y, 0.008, d, z, z + 0.09, wire); piece(g, x + w - 0.008, y, 0.008, d, z, z + 0.09, wire); };
-      const gF = new THREE.Group(), gR = new THREE.Group(); world.add(gF); world.add(gR);
-      [0.18, 0.50].forEach(z => basket(gF, 0.08, c0 + 0.03, 0.46, DW - 0.06, z));                     // front pair (on the door)
-      [0.16, 0.48].forEach(z => basket(gR, 0.06, Y0 + 0.03, 0.46, 6.005 - Y0 - 0.06, z));             // rear pair (in the blind corner)
-      leaf("kb:corner", Dp - 0.01, c0 + 0.006, 0.12, TH - 0.06, DW - 0.012, -90, 0, F, "corner cabinet 100 with a 4-basket pull-out corner system (door 40)", -1);
-      makeClickable(gF, "kb:corner", "pull-out corner system — front baskets"); makeClickable(gR, "kb:corner", "pull-out corner system — rear baskets");
-      registerMover("kb:corner", k => { const a = Math.min(1, k / 0.55), b = Math.max(0, (k - 0.55) / 0.45);
-        gF.position.x = 0.50 * a; gR.position.z = -(DW - 0.02) * b; gR.position.x = 0.04 * b; });
+      // comment #26 (2026-12-07): pots and pans on a carousel (2 round turning shelves on a pole) instead of the baskets;
+      // the door is hinged on the corner side now, with a 1 cm filler before it so it clears the oven front on the kitchen wall
+      const gC = new THREE.Group(); gC.position.set(0.30, 0, 5.40); world.add(gC);
+      const rimM = mat(0xb9bcc0), shelfM = mat(0xeeeeea);
+      [0.16, 0.48].forEach(z => { const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.012, 48), shelfM); sh.position.y = z; gC.add(sh);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.272, 0.272, 0.05, 48, 1, true), rimM); rim.position.y = z + 0.03; gC.add(rim); });
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, z1 - z0, 12), mat(ST)); pole.position.y = (z0 + z1) / 2; gC.add(pole);
+      [[0.09, 0.06, 0.13, 0x3b3c40], [-0.10, 0.02, 0.10, 0x55575b], [0.0, -0.12, 0.12, 0x3b3c40]].forEach(([dx, dz, r, c]) => {   // a few pots
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.75, r * 0.75, 0.12, 24), mat(c)); pot.position.set(dx, 0.24, dz); gC.add(pot); });
+      box(Dp - 0.02, Y0 - 0.01, 0.02, 0.01, 0.12, TH - 0.06, F, "filler 1 cm (door clears the oven front)");
+      const DL = Y0 - 0.01 - (c0 + 0.006);
+      leaf("kb:corner", Dp - 0.01, Y0 - 0.01, 0.12, TH - 0.06, DL, 90, 0, F, "corner cabinet 100 with a carousel for pots + pans (door " + Math.round(DL * 100) + ", hinged on the corner side)", 1);
+      makeClickable(gC, "kb:corner", "carousel — 2 turning shelves Ø 54 cm (pots + pans)");
+      registerMover("kb:corner", k => { gC.rotation.y = k * 0.9; });
     }
     // Kitchen C (owner, 2026-12-06): same as A, but the oven (with the hob over it) takes the sink's place, the dishwasher the
     // oven's place and the sink the dishwasher's place (sink on the west wall: water + drain run ≈ 1.5 m along the wall);
@@ -1369,7 +1372,10 @@ function addKitchen(WH) {
       sFr(0.6, 1.2, 0.76, TH - 0.06, F, "drawer");
       hob(0.90, Y0 + 0.30, true);
       hollowS(1.2, 1.5, 0.10, TH - 0.04, [0.45]);
-      leaf("kb:c30", 1.202, Y0 - 0.011, 0.12, TH - 0.06, 0.294, Lf, 95, F, "base cabinet 30 (trays, boards)", -1);
+      // comment #27 (2026-12-07): two big drawers instead of the door — baking equipment
+      box(1.2, Y0 + 0.02, 0.30, Dp - 0.04, 0.10, TH - 0.04, F, null);
+      drawer("kb:c30a", "S", 1.2, 1.5, 0.12, 0.47, "big drawer 30 — baking: tins, mixing bowls, scales (inside ≈ 24 × 52 × 28 cm)");
+      drawer("kb:c30b", "S", 1.2, 1.5, 0.49, TH - 0.06, "big drawer 30 — baking: trays + racks on edge, rolling pin, cutters (inside ≈ 24 × 52 × 28 cm)");
     }
     // comment #20 + owner (2026-12-06): appliance garage removed — the corner worktop is free. The microwave (59.5 × 34.7 × 38.8,
     // owner's model) is built into the wall cabinets just right of the corner, bottom in line with the cabinets (1.55)
@@ -1420,19 +1426,22 @@ function addKitchen(WH) {
       dwAt(4.555, 0.45);
       hollowW(3.955, 4.555, 0.10, TH - 0.04, [0.45]);
       cyl(0.25, 4.255, 0.32, 0.60, 0.025, 0xd5d5d0, "sink trap — water + drain brought ≈ 1.5 m along the wall from the existing pipes");
-      leaf("kb:sink", Dp - 0.01, 3.961, 0.12, TH - 0.06, 0.588, -90, 0, F, "sink cabinet 60", -1);
+      leaf("kb:sink", Dp - 0.01, 3.961, 0.12, TH - 0.06, 0.588, -90, 0, F, "sink cabinet 60 — cleaning chemicals + bins (comment #25)", -1);
       sink(0.30, 4.255, false, 0.50);
     }
     { const a = 3.605 + WO, b = 4.055 + WO;
       box(0.02, a, Dp - 0.04, 0.45, 0.10, TH - 0.04, F, null);
-      drawer("kb:dd1", "W", a, b, 0.12, 0.34, "drawer (cutlery)"); drawer("kb:dd2", "W", a, b, 0.36, 0.58, "drawer");
-      drawer("kb:dd3", "W", a, b, 0.60, TH - 0.06, "drawer (pots)"); }
-    const upper = (id, a, b2, z0, z1) => { hollowW(a, b2, z0, z1, [(z0 + z1) / 2], 0.35);
-      leaf(id, 0.361, a + 0.002, z0 + 0.01, z1 - 0.01, b2 - a - 0.004, -90, 8, F, "wall cabinet", -1); };
+      // comments #22–#24 (2026-12-07): top = cutlery, middle = spices + pasta, bottom = food containers; hover shows the inside size
+      const ins = (z0, z1) => " — inside ≈ " + Math.round((b - a - 0.06) * 100) + " × " + Math.round((Dp - 0.08) * 100) + " × " + Math.round((z1 - z0 - 0.07) * 100) + " cm (w × d × h)";
+      drawer("kb:dd1", "W", a, b, 0.12, 0.34, "drawer: food containers" + ins(0.12, 0.34)); drawer("kb:dd2", "W", a, b, 0.36, 0.58, "drawer: spices, pasta + dry goods" + ins(0.36, 0.58));
+      drawer("kb:dd3", "W", a, b, 0.60, TH - 0.06, "drawer: cutlery" + ins(0.60, TH - 0.06)); }
+    const upper = (id, a, b2, z0, z1, hingeS) => { hollowW(a, b2, z0, z1, [(z0 + z1) / 2], 0.35);
+      hingeS ? leaf(id, 0.361, b2 - 0.002, z0 + 0.01, z1 - 0.01, b2 - a - 0.004, 90, -8, F, "wall cabinet (hinged on the corner side)", 1)
+             : leaf(id, 0.361, a + 0.002, z0 + 0.01, z1 - 0.01, b2 - a - 0.004, -90, 8, F, "wall cabinet", -1); };
     // comment #16 (2026-12-06): up to the ceiling, same 1.55 bottom as the kitchen-wall cabinets, and no gap in the corner
     // (the run now meets the kitchen-wall cabinets at y = 6.005 − 0.35)
     const UZ0 = GZ1 + 0.03, UY1 = 6.005 - 0.35;                                // hood over the hob by the corner (oven ↔ DW swap)
-    upper("kb:u1", 5.105 + WO, UY1, UZ0, TALL);
+    upper("kb:u1", 5.105 + WO, UY1, UZ0, TALL, KC);          // C: hinged on the corner side (comment #28)
     if (!KC) { upper("kb:u2", 4.505, 5.105, UZ0, TALL); upper("kb:u3", 4.055, 4.505, UZ0, TALL); }
     else {        // C: cabinet over the dishwasher; the microwave (59.5 × 34.7 × 38.8) in the wall cabinets above the sink, cabinet above it
       const wd = 0.347, m0 = 3.9575;
