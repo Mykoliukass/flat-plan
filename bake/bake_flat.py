@@ -212,6 +212,23 @@ la = bpy.data.lights.new("vanity_led", type="AREA"); la.energy = 8; la.color = (
 la.shape = "RECTANGLE"; la.size = 0.82; la.size_y = 0.02
 lo_ = bpy.data.objects.new("vanity_led", la); lo_.location = b(4.32, 6.005, 0.015); lo_.rotation_euler = (math.pi, 0, 0)
 col.objects.link(lo_)
+# living room + hall (owner sketch, 2026-12-08) — positions match LIGHTS in plan3d.html
+NEUTRAL = (1.0, 0.86, 0.72)                                             # ≈4000 K LED
+ACCENT = (1.0, 0.70, 0.42)                                              # ≈2700 K accent
+def light(name, kind, energy, color, loc, rot=(0, 0, 0), **kw):
+    ld = bpy.data.lights.new(name, type=kind); ld.energy = energy; ld.color = color
+    for k, v in kw.items(): setattr(ld, k, v)
+    o = bpy.data.objects.new(name, ld); o.location = loc; o.rotation_euler = rot; col.objects.link(o); return o
+for py in (3.305, 3.805, 4.305):                                        # 3 pendants over the island (shade bottom at 1.62)
+    light("pendant", "SPOT", 30, NEUTRAL, b(1.80, py, 1.62), spot_size=1.9, spot_blend=0.6, shadow_soft_size=0.06)
+    light("pendant_up", "POINT", 3, NEUTRAL, b(1.80, py, 1.70), shadow_soft_size=0.05)
+light("ceiling_light", "AREA", 70, NEUTRAL, b(1.75, 1.20, CEIL - 0.055), shape="DISK", size=0.47)   # Ø 50 over the coffee table
+for lx in (2.60, 3.20):                                                 # linear profiles, hall → room
+    light("linear_led", "AREA", 45, NEUTRAL, b(lx, 5.95, CEIL - 0.01), shape="RECTANGLE", size=0.035, size_y=2.10)
+for (sx, sy, d) in ((0.0, 2.70, 1), (3.72, 2.28, -1), (3.72, 0.30, -1)):   # up + down wall lights
+    for up in (1, -1):
+        light("sconce", "SPOT", 10, ACCENT, b(sx + d * 0.05, sy, 1.75 + up * 0.09), rot=((0, 0, 0) if up < 0 else (math.pi, 0, 0)),
+              spot_size=1.2, spot_blend=0.5, shadow_soft_size=0.02)
 world = bpy.data.worlds.new("world"); world.use_nodes = True
 world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.62, 0.72, 0.88, 1)    # overcast-ish sky
 world.node_tree.nodes["Background"].inputs["Strength"].default_value = SKY

@@ -1079,7 +1079,7 @@ function applyBake() {
 }
 let BAKE_ENV = 0.55;
 let BAKE_INTENSITY = 1.25 / Math.PI;         // set from lightmap.json (three.js multiplies lightmaps by π)
-const BAKE_VER = "2026-12-01";                 // bump after each re-bake so browsers fetch the new files
+const BAKE_VER = "2026-12-08";                 // bump after each re-bake so browsers fetch the new files
 
 /* ---- export for Blender: open plan3d.html?export-bake locally with `python3 bake/receive_export.py` running ----
    Exports every bake candidate in world coordinates as b0..bN (same order applyBake uses), plain colours only
@@ -1156,6 +1156,48 @@ function coffeeTable(cx, cy) {
   const gb = ex([[-0.06, 0.0], [0.06, 0.0], [0.10, 0.15], [0.26, 0.32], [0.30, 0.36], [0.02, 0.36], [-0.04, 0.22], [-0.09, 0.08]], 0.08);
   const bm = new THREE.Mesh(gb, walnut); bm.position.set(cx + 0.12, 0, cy + 0.05); bm.rotation.y = 0.9; world.add(bm);   // slanted front leg
   [a, bm].forEach(m => { m.userData.label = "coffee table base — sculpted walnut"; pickables.push(m); });
+}
+// Living room + hall lights (owner sketch, 2026-12-08): 4000 K LED = 3 pendants over the island, a round ceiling light over the
+// coffee table, 2 linear ceiling profiles from the hall into the room; 2700 K accents = 3 wall lights (west wall by the sofa end,
+// 2 on the bedroom partition). The same lights are in the Blender bake (bake/bake_flat.py); in Standard mode three.js lights stand in.
+const LIGHTS = {
+  pendants: [[1.80, 3.305], [1.80, 3.805], [1.80, 4.305]], pendantZ: 1.62,
+  ceiling: [1.75, 1.20],
+  linear: [[2.60, 4.90, 7.00], [3.20, 4.90, 7.00]],
+  sconces: [[0.0, 2.70, 1], [3.72, 2.28, -1], [3.72, 0.30, -1]], sconceZ: 1.75,
+};
+function livingLights(H, WH) {
+  const n0 = world.children.length, cool = new THREE.Color(2.6, 2.4, 2.1), warm = new THREE.Color(3, 2.1, 1.25);
+  const live = !BAKE_ON || CUT_ON, blk = mat(0x1c1d1f, {roughness: 0.5});
+  if (WH >= H) {
+    if (KITCHEN === "D") LIGHTS.pendants.forEach(([x, y]) => {                // pendants over the island
+      cyl(x, y, LIGHTS.pendantZ + 0.16, H, 0.003, blk, null);
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.11, 0.16, 32, 1, true), mat(0x1c1d1f, {roughness: 0.45, side: THREE.DoubleSide}));
+      sh.position.set(x, LIGHTS.pendantZ + 0.08, y); world.add(sh); sh.userData.label = "pendant over the island (LED 4000 K)"; pickables.push(sh);
+      const d = new THREE.Mesh(new THREE.CircleGeometry(0.10, 24), new THREE.MeshBasicMaterial({color: cool})); d.rotation.x = Math.PI / 2;
+      d.position.set(x, LIGHTS.pendantZ + 0.01, y); world.add(d); });
+    { const [x, y] = LIGHTS.ceiling;                                           // round ceiling light Ø 50
+      cyl(x, y, H - 0.05, H, 0.25, mat(0xf2f2ef, {roughness: 0.6}), "ceiling light Ø 50 over the coffee table (LED 4000 K)");
+      const d = new THREE.Mesh(new THREE.CircleGeometry(0.235, 48), new THREE.MeshBasicMaterial({color: cool})); d.rotation.x = Math.PI / 2;
+      d.position.set(x, H - 0.051, y); world.add(d); }
+    LIGHTS.linear.forEach(([x, y0, y1]) => {                                   // recessed linear profiles
+      box(x - 0.03, y0 - 0.02, 0.06, y1 - y0 + 0.04, H - 0.006, H, blk, "linear LED ceiling profile (black frame)");
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(0.035, y1 - y0), new THREE.MeshBasicMaterial({color: cool})); m.rotation.x = Math.PI / 2;
+      m.position.set(x, H - 0.007, (y0 + y1) / 2); world.add(m); m.userData.label = "linear LED ceiling profile " + Math.round((y1 - y0) * 100) + " cm (4000 K)"; pickables.push(m); });
+  }
+  LIGHTS.sconces.forEach(([x, y, dir]) => {                                    // up/down wall lights
+    if (LIGHTS.sconceZ + 0.1 > WH) return;
+    box(dir > 0 ? x : x - 0.09, y - 0.06, 0.09, 0.12, LIGHTS.sconceZ - 0.09, LIGHTS.sconceZ + 0.09, blk, "wall light, up + down (accent 2700 K)");
+    [-1, 1].forEach(s => { const g = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.10), new THREE.MeshBasicMaterial({color: warm}));
+      g.rotation.x = s * Math.PI / 2; g.position.set(x + dir * 0.045, LIGHTS.sconceZ + s * 0.0905, y); world.add(g); }); });
+  if (live) {
+    const C4 = lin(0xffe3c4), C27 = lin(0xffb877);
+    LIGHTS.pendants.forEach(([x, y]) => { const L = new THREE.SpotLight(C4, 0.9, 4, 1.0, 0.6, 2); L.position.set(x, LIGHTS.pendantZ, y); L.target.position.set(x, 0, y); world.add(L); world.add(L.target); });
+    { const L = new THREE.PointLight(C4, 0.9, 6, 2); L.position.set(LIGHTS.ceiling[0], H - 0.15, LIGHTS.ceiling[1]); world.add(L); }
+    LIGHTS.linear.forEach(([x, y0, y1]) => [0.25, 0.75].forEach(f => { const L = new THREE.PointLight(C4, 0.35, 3, 2); L.position.set(x, H - 0.12, y0 + f * (y1 - y0)); world.add(L); }));
+    LIGHTS.sconces.forEach(([x, y, dir]) => { const L = new THREE.PointLight(C27, 0.25, 2.5, 2); L.position.set(x + dir * 0.12, LIGHTS.sconceZ, y); world.add(L); });
+  }
+  noBakeSince(n0);
 }
 function noBakeSince(n0) { world.children.slice(n0).forEach(o => o.traverse(m => { m.userData.noBake = true; })); }
 function addFurniture() {
@@ -1691,7 +1733,7 @@ function build() {
       if (!BAKE_ON || CUT_ON) [5.9, 6.5, 7.1].forEach(ly => { const L = new THREE.PointLight(lin(0xffb877), 0.28, 2.2, 2); L.position.set(6.40, H - 0.15, ly); world.add(L); }); }
   }
   items.forEach(it => addItem(it, WH));
-  addFurniture(); addKitchen(WH);
+  addFurniture(); addKitchen(WH); livingLights(H, WH);
   document.getElementById("barstyle").disabled = KITCHEN === "none";
   applyBake();
   world.traverse(o => { if (o.userData.ghost) o.visible = false; });   // parts replaced by another option (kept for the bake order)
