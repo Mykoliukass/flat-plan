@@ -81,7 +81,7 @@
       <option value="A" selected>Kitchen A — fridge by the stub wall, corner cabinet, bar (default)</option>
       <option value="B">Kitchen B — whole wall tall, sink on the side, bar</option>
       <option value="C">Kitchen C — like A, but oven + hob by the fridge, dishwasher 45 + sink 60 on the side wall, magic-corner baskets</option>
-      <option value="D">Kitchen D — like C, longer side run (corner 110, drawers 60) + a separate island in line with the stub wall</option>
+      <option value="D">Kitchen D — like C but sink by the fridge, oven + hob on the side run (corner 110, drawers 60) + a separate island in line with the stub wall</option>
     </select>
     <select autocomplete="off" id="barstyle" title="Bar style">
       <option value="fluted">Bar: fluted wood support + light top</option>
@@ -1463,10 +1463,17 @@ function addKitchen(WH) {
       leaf("kb:sink", 0.902, Y0 - 0.011, 0.12, TH - 0.06, 0.594, Lf, 95, F, "sink cabinet 60", -1);
       sink(1.20, Y0 + 0.30, true, 0.50);
     } else {
+      if (KD) {   // owner 2026-12-08: D swaps sink ↔ oven + hob — sink 60 here on the kitchen wall (next to the water point)
+        hollowS(0.6, 1.2, 0.10, TH - 0.04, [0.45]);
+        cyl(0.90, 5.80, 0.32, 0.62, 0.025, 0xd5d5d0, "sink trap (water + drain ≈ 30 cm from the existing pipes)");
+        leaf("kb:sink", 0.602, Y0 - 0.011, 0.12, TH - 0.06, 0.594, Lf, 95, F, "sink cabinet 60 — cleaning chemicals + bins (comment #25)", -1);
+        sink(0.90, Y0 + 0.30, true, 0.50);
+      } else {
       box(0.6, Y0 + 0.02, 0.6, Dp - 0.04, 0.10, TH - 0.04, F, null);
       ovenFr(sFr, 0.6, 1.2, 0.14, 0.74, "built-in oven 60 (under the hob)"); KH(sFr, 0.6, 1.2, 0.68);
       sFr(0.6, 1.2, 0.76, TH - 0.06, F, "drawer");
       hob(0.90, Y0 + 0.30, true);
+      }
       hollowS(1.2, 1.5, 0.10, TH - 0.04, [0.45]);
       // comment #27 (2026-12-07): two big drawers instead of the door — baking equipment
       box(1.2, Y0 + 0.02, 0.30, Dp - 0.04, 0.10, TH - 0.04, F, null);
@@ -1478,7 +1485,13 @@ function addKitchen(WH) {
     // owner 2026-12-06 (later): microwave moved to the wall cabinet above the sink (x 0.9–1.5, centred on the sink)
     const MZ0 = GZ1 + 0.03, MX0 = 0.9, MW = 0.595, MD = 0.347, MH = 0.388;
     sUp(0, KC ? 0.6 : MX0, MZ0, TALL, "wall cabinets (corner)");
-    if (KC) {     // hood over the hob, cabinet above it up to the ceiling (the microwave moves to the west wall)
+    if (KD) {     // D: microwave in the wall cabinets above the sink (as asked for C), cabinet above it
+      box(0.6, 6.005 - 0.35, MW + 0.005, 0.35, MZ0 + MH + 0.004, TALL, F, "cabinet above the microwave");
+      box(0.6025, 6.005 - MD - 0.005, MW, MD, MZ0, MZ0 + MH, BLK, "built-in microwave 59.5 × 34.7 × 38.8 cm (above the sink)");
+      box(0.64, 6.005 - MD - 0.007, 0.38, 0.003, MZ0 + 0.05, MZ0 + MH - 0.06, 0x39434b, null);
+      box(1.07, 6.005 - MD - 0.007, 0.09, 0.003, MZ0 + 0.10, MZ0 + MH - 0.10, 0x2a2e33, null);
+      sUp(1.2, 1.5, MZ0, TALL, "wall cabinet 30 up to the ceiling");
+    } else if (KC) {     // hood over the hob, cabinet above it up to the ceiling (the microwave moves to the west wall)
       hoodS(0.6, 1.2, MZ0); sUp(0.6, 1.2, MZ0, TALL, "wall cabinet with the integrated hood (comment #21)");
       sUp(1.2, 1.5, MZ0, TALL, "wall cabinet 30 up to the ceiling");
     } else {
@@ -1521,10 +1534,18 @@ function addKitchen(WH) {
     } else {      // dishwasher 60 where the oven was, sink 45 where the dishwasher was
       // owner 2026-12-06 (later): dishwasher back to 45 by the corner, sink cabinet 60 (wider sink) next to it
       dwAt(4.555 + XO, 0.45);
+      if (KD) {   // D: oven under the hob where C has its sink (hood in the wall cabinet above)
+        const a = 3.955 + XO, b2 = 4.555 + XO;
+        box(0.02, a, Dp - 0.04, 0.60, 0.10, TH - 0.04, F, null);
+        ovenFr(wFr, a, b2, 0.14, 0.74, "built-in oven 60 (under the hob)"); KH(wFr, a, b2, 0.68);
+        wFr(a, b2, 0.76, TH - 0.06, F, "drawer");
+        hob(0.30, (a + b2) / 2, false);
+      } else {
       hollowW(3.955 + XO, 4.555 + XO, 0.10, TH - 0.04, [0.45]);
       cyl(0.25, 4.255 + XO, 0.32, 0.60, 0.025, 0xd5d5d0, "sink trap — water + drain brought ≈ 1.5 m along the wall from the existing pipes");
       leaf("kb:sink", Dp - 0.01, 3.961 + XO, 0.12, TH - 0.06, 0.588, -90, 0, F, "sink cabinet 60 — cleaning chemicals + bins (comment #25)", -1);
       sink(0.30, 4.255 + XO, false, 0.50);
+      }
     }
     { const a = DA, b = DB;
       box(0.02, a, Dp - 0.04, b - a, 0.10, TH - 0.04, F, null);
@@ -1543,10 +1564,13 @@ function addKitchen(WH) {
     else {        // C: cabinet over the dishwasher; the microwave (59.5 × 34.7 × 38.8) in the wall cabinets above the sink, cabinet above it
       const wd = 0.347, m0 = 3.9575 + XO;
       upper("kb:u2", 4.555 + XO, 5.005 + XO, UZ0, TALL);
+      if (KD) { hoodW(3.955 + XO, 4.555 + XO, UZ0); upper("kb:u3", 3.955 + XO, 4.555 + XO, UZ0, TALL); }   // D: hood over the hob
+      else {
       box(0, m0, wd, 0.595, UZ0, UZ0 + MH, BLK, "built-in microwave 59.5 × 34.7 × 38.8 cm (above the sink)");
       box(wd + 0.001, m0 + 0.04, 0.003, 0.38, UZ0 + 0.05, UZ0 + MH - 0.06, 0x39434b, null);
       box(wd + 0.001, m0 + 0.47, 0.003, 0.09, UZ0 + 0.10, UZ0 + MH - 0.10, 0x2a2e33, null);
       upper("kb:u3", 3.955 + XO, 4.555 + XO, UZ0 + MH + 0.004, TALL);
+      }
     }
     upper("kb:u3b", DA, DB, UZ0, TALL);
     if (KD) island();
