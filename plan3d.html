@@ -71,6 +71,11 @@
   <div class="grp"><span class="cap">Furniture &amp; kitchen</span>
     <label class="inline"><input autocomplete="off" id="fbed" type="checkbox" checked> Bed + night stands</label>
     <label class="inline"><input autocomplete="off" id="fsofa" type="checkbox" checked> Sofa + coffee table</label>
+    <select autocomplete="off" id="sofacol" title="Sofa colours. Smoked oak = dark, low-saturation orange: its complement is blue, so a deep petrol-blue sofa sits calmly on it; rust + ochre cushions repeat the floor's warm family and are split-complements of the blue">
+      <option value="petrol" selected>Sofa: petrol blue velvet, rust + ochre cushions (for the dark oak floor)</option>
+      <option value="olive">Sofa: olive green velvet, rust + cream cushions</option>
+      <option value="green">Sofa: emerald velvet, burgundy cushion (previous)</option>
+    </select>
     <select autocomplete="off" id="kitchen" title="Kitchen layout (no colours yet)">
       <option value="none">Kitchen: none</option>
       <option value="A" selected>Kitchen A — fridge by the stub wall, corner cabinet, bar (default)</option>
@@ -1110,18 +1115,24 @@ function exportBake() {
    breaks the baked lighting; in Realistic mode these pieces are lit by the room's reflection probe. */
 let FURN_BED = true, FURN_SOFA = true, KITCHEN = "A";
 // Velvet sofa modelled + baked in Blender (bake/make_sofa.py → bake/sofa.glb); box sofa below is the fallback
-const SOFA_VER = "2026-11-28d";
+const SOFA_VER = "2026-12-08b";
+// owner 2026-12-08: colours picked against the smoked basket-weave oak floor (hue ≈ 30°, dark, low saturation):
+// petrol = its complement (blue) for the big surface + rust/ochre accents (analogous to the floor, split-complements of the blue);
+// olive = the floor's analogous/triadic green kept muted, rust + cream accents. The fabrics are baked grey (bake/make_sofa.py).
+const SOFAPAL = {
+  petrol: { body: 0x1f4b59, a: 0xbf8a2e, b: 0xa4492b, sb: 0x5f9fb2, sa: 0xe7c06e, sbb: 0xd77c5c },
+  olive:  { body: 0x4b5130, a: 0xe3d8c2, b: 0xa4492b, sb: 0x8f986a, sa: 0xf4ede0, sbb: 0xd77c5c },
+  green:  { body: 0x1a5240, a: 0x1a5240, b: 0x6b182b, sb: 0x5fae8a, sa: 0x5fae8a, sbb: 0xc2566a },
+};
+let SOFACOL = "petrol";
 let SOFA_GLB = null, SOFA_STATE = "";                                // "" → not asked, "loading", "ok", "fail"
 function loadSofa() {
   if (SOFA_STATE) return; SOFA_STATE = "loading";
   new THREE.GLTFLoader().load("bake/sofa.glb?v=" + SOFA_VER, g => {
-    const sheen = { fabric_green: 0x5fae8a, fabric_burgundy: 0xc2566a };
     g.scene.traverse(o => { if (!o.isMesh) return;
       const src = o.material, nm = src.name;
       const m = new THREE.MeshPhysicalMaterial({ map: src.map, roughness: nm === "wood" ? 0.45 : 0.88, metalness: 0 });
-      if (sheen[nm]) { m.sheen = lin(sheen[nm]); m.sheenRoughness = 0.5; }          // velvet: light glances off the nap
       m.name = nm; o.material = m;
-      o.userData.label = nm === "wood" ? "sofa leg (walnut)" : nm === "fabric_burgundy" ? "cushion — burgundy velvet" : "sofa 220 — green velvet, tufted back";
     });
     SOFA_GLB = g.scene; SOFA_STATE = "ok"; build();
   }, undefined, () => { SOFA_STATE = "fail"; });
@@ -1152,10 +1163,16 @@ function addFurniture() {
   if (FURN_SOFA) coffeeTable(1.82, 1.11);                           // centred in front of the sofa (sofa front at x 0.94)
   if (FURN_SOFA && SOFA_STATE === "ok") {
     const g = SOFA_GLB.clone(); g.position.set(0.02, 0, 0.01); world.add(g);   // straight into the corner (owner)
-    g.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); pickables.push(o); } });
+    const pal = SOFAPAL[SOFACOL] || SOFAPAL.petrol, nmz = { petrol: "petrol blue", olive: "olive green", green: "emerald green" }[SOFACOL] || "";
+    const role = { fabric_body: ["body", "sb", "sofa 220 — " + nmz + " velvet, tufted back"],
+                   fabric_cushion_a: ["a", "sa", "cushions (pair) — velvet"], fabric_cushion_b: ["b", "sbb", "cushion (middle) — velvet"] };
+    g.traverse(o => { if (o.isMesh) { const m = o.material.clone(), r = role[m.name];
+      if (r) { m.color = lin(pal[r[0]]).multiplyScalar(2); m.sheen = lin(pal[r[1]]); m.sheenRoughness = 0.5; }   // baked grey 0.5 × 2 × colour
+      o.material = m; o.userData.label = r ? r[2] : "sofa leg (walnut)"; pickables.push(o); } });
   } else if (FURN_SOFA) {               // box version until the Blender sofa has loaded (or if it can't)
     if (!SOFA_STATE) loadSofa();
-    const v = mat(0x1d5a40, {roughness: 0.92}), vd = mat(0x16452f, {roughness: 0.9}), leg = mat(0x2a1c12, {roughness: 0.5});
+    const pal = SOFAPAL[SOFACOL] || SOFAPAL.petrol;
+    const v = mat(pal.body, {roughness: 0.92}), vd = mat(pal.body, {roughness: 0.9}), leg = mat(0x2a1c12, {roughness: 0.5});
     const x0 = 0.02, y0 = 0.01, Ls = 2.2, D = 0.92, A = 0.17, lab = "sofa 220 — green velvet, tufted back";
     [[x0 + 0.07, y0 + 0.07], [x0 + D - 0.07, y0 + 0.07], [x0 + 0.07, y0 + Ls - 0.07], [x0 + D - 0.07, y0 + Ls - 0.07]]
       .forEach(([lx, ly]) => cyl(lx, ly, 0, 0.12, 0.022, leg, "sofa leg (dark wood)"));
@@ -1166,7 +1183,7 @@ function addFurniture() {
     [0, 1].forEach(i => box(x0 + 0.22, y0 + A + i * cw + 0.005, D - 0.24, cw - 0.01, 0.40, 0.52, v, "seat cushion"));
     for (let r = 0; r < 3; r++) for (let yb = y0 + A + 0.1 + (r % 2) * 0.08; yb < y0 + Ls - A - 0.06; yb += 0.16) {   // buttons
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), vd); b.position.set(x0 + 0.222, 0.60 + r * 0.1, yb); world.add(b); }
-    [[0xb8892c, 0.62, "cushion — mustard velvet"], [0x2c6a50, 0.98, "cushion — green, gold pattern"], [0x6e1f2b, 1.95, "cushion — burgundy"]]
+    [[pal.a, 0.62, "cushion"], [pal.b, 0.98, "cushion"], [pal.a, 1.95, "cushion"]]
       .forEach(([c, yc, l]) => { const m = box(x0 + 0.24, yc, 0.12, 0.42, 0.50, 0.92, mat(c, {roughness: 0.85}), l); m.rotation.z = 0.28; });
   }
   if (FURN_BED) {                        // double bed 160 × 200, headboard on the living-room wall (not the bathroom wall)
@@ -2079,6 +2096,10 @@ document.getElementById("preset").onchange = e => {
   try { if (localStorage.getItem("flat60-collapsed") === "1") document.body.classList.add("collapsed"); } catch (e) {}
   document.getElementById("hidetools").onclick = () => fold(true);
   document.getElementById("toolsbtn").onclick = () => fold(false); }
+{ const sc = document.getElementById("sofacol");
+  try { const v = localStorage.getItem("flat60-sofacol"); if (v && SOFAPAL[v]) sc.value = v; } catch (e) {}
+  SOFACOL = sc.value;
+  sc.onchange = () => { SOFACOL = sc.value; try { localStorage.setItem("flat60-sofacol", sc.value); } catch (e) {} build(); }; }
 { const fb = document.getElementById("fbed"), fs2 = document.getElementById("fsofa"), kt = document.getElementById("kitchen");
   try { const a = localStorage.getItem("flat60-fbed"), b = localStorage.getItem("flat60-fsofa"), k = localStorage.getItem("flat60-kitchen");
         if (a) fb.checked = a === "on"; if (b) fs2.checked = b === "on"; if (k && [...kt.options].some(o => o.value === k)) kt.value = k; } catch (e) {}

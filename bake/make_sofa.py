@@ -12,7 +12,8 @@ import sys, math, bpy, bmesh
 from mathutils import Vector
 
 argv = sys.argv[sys.argv.index("--") + 1:]
-OUT = argv[0]
+import os
+OUT = os.path.abspath(argv[0]).replace("\\", "/")
 SIZE = int(argv[1]) if len(argv) > 1 else 2048
 SAMPLES = int(argv[2]) if len(argv) > 2 else 256
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -40,8 +41,11 @@ def plain(name, rgb, rough=0.5):
     return m
 
 
-GREEN = velvet("fabric_green", (0.010, 0.085, 0.045))
-BURG = velvet("fabric_burgundy", (0.150, 0.012, 0.025))
+# 2026-12-08: fabrics baked as neutral grey (0.5) — the web view multiplies in the colours ("Sofa colours" menu),
+# so the body and the two kinds of cushion each get their own material
+GREEN = velvet("fabric_body", (0.5, 0.5, 0.5))
+CUSH = velvet("fabric_cushion_a", (0.5, 0.5, 0.5))
+BURG = velvet("fabric_cushion_b", (0.5, 0.5, 0.5))
 WOOD = plain("wood", (0.055, 0.032, 0.018), 0.45)
 parts = []
 
@@ -99,8 +103,8 @@ for by, bz in buttons:
 
 
 # cushions: soft subdivided cubes, leaning back against the tufting
-def cushion(name, py, mat, size=0.42, lean=14):
-    bpy.ops.mesh.primitive_cube_add(size=1, location=P(0.34, py, 0.535 + size / 2 - 0.06))
+def cushion(name, py, mat, size=0.42, lean=10, px=0.36):       # 2026-12-08: a bit further forward — the side cushions cut into the tufting
+    bpy.ops.mesh.primitive_cube_add(size=1, location=P(px, py, 0.535 + size / 2 - 0.06))
     o = bpy.context.active_object; o.name = name; o.scale = (0.15, size, size)
     bpy.ops.object.transform_apply(scale=True)
     m = o.modifiers.new("bevel", "BEVEL"); m.width = 0.05; m.segments = 3; m.limit_method = "NONE"   # square cushion,
@@ -109,9 +113,9 @@ def cushion(name, py, mat, size=0.42, lean=14):
     o.data.materials.append(mat); parts.append(o)
 
 
-cushion("cushion_green_l", A + 0.30, GREEN)
-cushion("cushion_burgundy", A + 0.68, BURG, 0.38, 10)
-cushion("cushion_green_r", L - A - 0.30, GREEN)
+cushion("cushion_green_l", A + 0.30, CUSH)
+cushion("cushion_burgundy", A + 0.68, BURG, 0.38, 10, 0.34)
+cushion("cushion_green_r", L - A - 0.30, CUSH)
 for o in parts: o.data.polygons.foreach_set("use_smooth", [True] * len(o.data.polygons))
 
 # floor + wall only for shadows (not exported)
@@ -147,7 +151,10 @@ bpy.context.scene.world = world
 sc = bpy.context.scene; sc.render.engine = "CYCLES"
 try:
     prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "METAL"; prefs.get_devices()
+    for dt in ("METAL", "OPTIX", "CUDA"):
+        try: prefs.compute_device_type = dt; break
+        except Exception: pass
+    prefs.get_devices()
     for d in prefs.devices: d.use = True
     sc.cycles.device = "GPU"
 except Exception as e:
