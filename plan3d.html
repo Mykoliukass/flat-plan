@@ -1305,8 +1305,9 @@ function addKitchen(WH) {
   const island = () => {
     if (BARSTYLE === "none") return;
     // owner 2026-12-08 (later): 20 cm closer to the fridge, 20 cm shorter (1.60), 2 stools on each side → top overhangs both sides
-    const XE = 2.225, ID = 0.65, XW = XE - ID, IY1 = Y0 - 0.80, IL = 1.60, IY0 = IY1 - IL, OV = 0.20;   // OV: knee overhang, each side
-    const lab = "island " + IL.toFixed(2) + " × " + ID.toFixed(2) + " m (in line with the stub wall)";
+    // owner 2026-12-08 (later): 70 wide, centre 10 cm towards the side run (x 1.45–2.15)
+    const XE = 2.15, ID = 0.70, XW = XE - ID, IY1 = Y0 - 0.80, IL = 1.60, IY0 = IY1 - IL, OV = 0.20;   // OV: knee overhang, each side
+    const lab = "island " + IL.toFixed(2) + " × " + ID.toFixed(2) + " m (by the stub wall)";
     const kind = BARSTYLE, ZT = kind === "shelves" ? 1.02 : TH;
     if (kind === "fluted") {
       box(XW, IY0, ID, IL, ZT - 0.03, ZT, 0xdcd7cf, lab + " — light stone-look top, 3 cm");
