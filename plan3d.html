@@ -91,7 +91,7 @@
     </select>
   </div>
   <div class="grp"><span class="cap">Lighting</span>
-    <select autocomplete="off" id="lighting"><option value="baked" selected>Realistic (Blender)</option><option value="standard">Standard</option></select>
+    <select autocomplete="off" id="lighting"><option value="baked" selected>Realistic (Blender) — day</option><option value="evening">Realistic (Blender) — evening, lamps only</option><option value="standard">Standard</option></select>
   </div>
   <div class="grp"><span class="cap">Section cut</span>
     <label class="inline"><input autocomplete="off" id="cut" type="checkbox"> Cut at <span id="cutv">1.20</span> m</label>
@@ -1014,20 +1014,23 @@ function bakeCandidates() {                                          // same lis
   return out;
 }
 let BAKED = null, BAKE_ON = false, CUT_ON = false;                  // { byKey: {name: {geometry, material}}, lightmap, probes }
+// day = daylight + all lamps; evening = night sky, lamps only (2nd bake in the same Blender run, same lightmap UVs; owner 2026-12-08)
+let EVENING = false; const BAKES = {};
 function loadBake() {
-  if (BAKED) return Promise.resolve(BAKED);
+  const mode = EVENING ? "evening" : "day", sfx = EVENING ? "_evening" : "";
+  if (BAKES[mode]) { BAKED = BAKES[mode]; BAKE_INTENSITY = BAKED.intensity; return Promise.resolve(BAKED); }
   const v = "?v=" + BAKE_VER, hdr = url => new Promise((res, rej) => new THREE.RGBELoader().setDataType(THREE.HalfFloatType).load(url + v, res, undefined, rej));
   const pmrem = eq => { eq.mapping = THREE.EquirectangularReflectionMapping; const pm = new THREE.PMREMGenerator(renderer); const t = pm.fromEquirectangular(eq).texture; pm.dispose(); return t; };
-  return fetch("bake/lightmap.json" + v).then(r => { if (!r.ok) throw new Error("no lightmap.json"); return r.json(); }).then(info => Promise.all([
+  return fetch("bake/lightmap" + sfx + ".json" + v).then(r => { if (!r.ok) throw new Error("no lightmap.json"); return r.json(); }).then(info => Promise.all([
     new Promise((res, rej) => new THREE.GLTFLoader().load("bake/flat_baked.glb" + v, res, undefined, rej)),
-    new Promise((res, rej) => new THREE.TextureLoader().load("bake/lightmap.jpg" + v, res, undefined, rej)),
-    hdr("bake/probe_bath.hdr"), hdr("bake/probe_living.hdr"), hdr("bake/probe_bed.hdr"),
+    new Promise((res, rej) => new THREE.TextureLoader().load("bake/lightmap" + sfx + ".jpg" + v, res, undefined, rej)),
+    hdr("bake/probe_bath" + sfx + ".hdr"), hdr("bake/probe_living" + sfx + ".hdr"), hdr("bake/probe_bed" + sfx + ".hdr"),
   ]).then(([gltf, lm, pb, pl, pd]) => {
     lm.flipY = false; lm.encoding = THREE.sRGBEncoding; lm.needsUpdate = true;   // stored gamma-encoded → linear in the shader
     BAKE_INTENSITY = info.emax * 1.25 / Math.PI * (info.gain || 1);
     const byKey = {};
     gltf.scene.traverse(o => { if (o.isMesh && o.material) byKey[o.material.name] = { geometry: o.geometry, material: o.material }; });
-    return (BAKED = { byKey, lightmap: lm, probes: { bath: pmrem(pb), living: pmrem(pl), bed: pmrem(pd) } });
+    return (BAKED = BAKES[mode] = { byKey, lightmap: lm, intensity: BAKE_INTENSITY, probes: { bath: pmrem(pb), living: pmrem(pl), bed: pmrem(pd) } });
   }));
 }
 // Baked mode: every static surface is swapped for Blender's version (real tub/WC/basin shapes, bevelled edges) lit by
@@ -1079,7 +1082,7 @@ function applyBake() {
 }
 let BAKE_ENV = 0.55;
 let BAKE_INTENSITY = 1.25 / Math.PI;         // set from lightmap.json (three.js multiplies lightmaps by π)
-const BAKE_VER = "2026-12-08";                 // bump after each re-bake so browsers fetch the new files
+const BAKE_VER = "2026-12-08b";                 // bump after each re-bake so browsers fetch the new files
 
 /* ---- export for Blender: open plan3d.html?export-bake locally with `python3 bake/receive_export.py` running ----
    Exports every bake candidate in world coordinates as b0..bN (same order applyBake uses), plain colours only
@@ -1168,6 +1171,9 @@ const LIGHTS = {
 };
 function livingLights(H, WH) {
   const n0 = world.children.length, cool = new THREE.Color(2.6, 2.4, 2.1), warm = new THREE.Color(3, 2.1, 1.25);
+  if (BAKE_ON && EVENING && !CUT_ON && S && WH >= H) {          // evening: a dim lamp-lit ceiling (the day view has none — the sky colour stands in)
+    const c = new THREE.Mesh(new THREE.PlaneGeometry(7.0, 8.0), new THREE.MeshBasicMaterial({color: lin(0x8c877f), side: THREE.DoubleSide}));
+    c.rotation.x = Math.PI / 2; c.position.set(3.25, H + 0.001, 3.94); world.add(c); }
   const live = !BAKE_ON || CUT_ON, blk = mat(0x1c1d1f, {roughness: 0.5});
   if (WH >= H) {
     if (KITCHEN === "D") LIGHTS.pendants.forEach(([x, y]) => {                // pendants over the island
@@ -1738,7 +1744,9 @@ function build() {
   applyBake();
   world.traverse(o => { if (o.userData.ghost) o.visible = false; });   // parts replaced by another option (kept for the bake order)
   if (CUT) world.traverse(o => { if (o.isMesh && !o.userData.baked && o.material && !o.material.isMeshBasicMaterial) o.material.side = THREE.DoubleSide; });  // cut objects look solid, not hollow
-  if (BAKE_ON && !CUT_ON && S && BAKED) { hemi.intensity = 0.12; sun.intensity = 0.15; } else { sun.intensity = 0.5; }
+  if (BAKE_ON && !CUT_ON && S && BAKED) { hemi.intensity = EVENING ? 0.03 : 0.12; sun.intensity = EVENING ? 0 : 0.15; } else { sun.intensity = 0.5; }
+  const night = BAKE_ON && EVENING && !CUT_ON && S && BAKED;                 // evening: dark outside, eyes adapted to lamp light
+  scene.background = new THREE.Color(night ? 0x2e2f35 : 0xf3f2ee); renderer.toneMappingExposure = night ? 1.2 : 0.92;   // no ceiling mesh here: the background reads as the (dim) ceiling
 }
 
 function addItem(it, WH) {
@@ -2041,7 +2049,7 @@ document.getElementById("cut").onchange = build;
   ch.oninput = () => { cv.textContent = (+ch.value).toFixed(2); document.getElementById("cut").checked = true; build(); }; }
 document.getElementById("finish").onchange = build;
 document.getElementById("lighting").onchange = e => {
-  BAKE_ON = e.target.value === "baked";
+  BAKE_ON = e.target.value !== "standard"; EVENING = e.target.value === "evening";
   if (!BAKE_ON) { build(); return; }
   loadBake().then(build).catch(err => { alert("Baked lighting not available yet (" + err + ")"); e.target.value = "standard"; BAKE_ON = false; build(); });
 };
@@ -2259,8 +2267,8 @@ build(); view("bath");
 if (location.search.includes("export-bake")) { document.getElementById("lighting").value = "standard"; setTimeout(exportBake, 500); }
 // Realistic lighting is the default look (owner, 2026-11-28): load the Blender bake after the first build;
 // if it can't load, quietly stay on Standard.
-if (document.getElementById("lighting").value === "baked") {
-  BAKE_ON = true;
+if (document.getElementById("lighting").value !== "standard") {
+  BAKE_ON = true; EVENING = document.getElementById("lighting").value === "evening";
   loadBake().then(build).catch(() => { document.getElementById("lighting").value = "standard"; BAKE_ON = false; build(); });
 }
 { const f = new URLSearchParams(location.search).get("focus");          // link from comments.html

@@ -309,6 +309,34 @@ for name, (px_, py_) in {"bath": (5.10, 6.70), "living": (1.90, 3.20), "bed": (5
     bpy.ops.render.render(write_still=True)
     log(f"reflection probe {name} rendered")
 
+# ---------------------------------------------------------------- 6) evening: same UVs, no daylight, only the lamps (owner, 2026-12-08)
+world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.03, 0.04, 0.08, 1)    # night sky, a little city glow
+world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.15
+img_e = bpy.data.images.new("lightmap_evening", SIZE, SIZE, float_buffer=True)
+for mat in me.materials:
+    nt = mat.node_tree; tex = [n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image == img][0]
+    tex.image = img_e; nt.nodes.active = tex
+sc.cycles.samples = SAMPLES
+bpy.ops.object.bake(type="DIFFUSE")
+log("evening lightmap baked")
+img_e.pixels.foreach_get(px)
+rgb = px.reshape(-1, 4)[:, :3]; lum = rgb.max(axis=1); valid = lum > 1e-6
+emax_e = float(np.percentile(lum[valid], 99.5)) if valid.any() else 1.0
+out8[:, :3] = np.clip(rgb / emax_e, 0, 1) ** (1 / 2.2)
+jimg_e = bpy.data.images.new("lightmap8_evening", SIZE, SIZE, alpha=False, float_buffer=False)
+jimg_e.colorspace_settings.name = "Non-Color"; jimg_e.pixels.foreach_set(out8.ravel())
+jimg_e.filepath_raw = OUT + "/lightmap_evening.jpg"; jimg_e.file_format = "JPEG"
+try: jimg_e.save(quality=90)
+except TypeError: jimg_e.save()
+with open(OUT + "/lightmap_evening.json", "w") as f: json.dump({"emax": emax_e, "size": SIZE, "samples": SAMPLES, "sky": 0.15}, f)
+log(f"lightmap_evening.jpg saved (emax {emax_e:.4f})")
+sc.cycles.samples = 160
+for name, (px_, py_) in {"bath": (5.10, 6.70), "living": (1.90, 3.20), "bed": (5.17, 2.70)}.items():
+    cam.location = b(px_, py_, 1.35)
+    sc.render.filepath = OUT + f"/probe_{name}_evening.hdr"
+    bpy.ops.render.render(write_still=True)
+    log(f"evening probe {name} rendered")
+
 # ---------------------------------------------------------------- export
 for mat in me.materials:
     nt = mat.node_tree
