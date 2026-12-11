@@ -10,15 +10,19 @@
   header { padding:12px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:2; }
   h1 { font-size:16px; margin:0; }
   .muted { color:var(--muted); }
-  main { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap:16px; padding:12px 16px; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } #planwrap { position:static !important; } }
+  main { display:grid; grid-template-columns: minmax(0,1fr); gap:16px; padding:12px 16px; }
+  body.open main { grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); }
+  #side { display:none; } body.open #side { display:block; }
+  @media (max-width: 900px) { body.open main { grid-template-columns: 1fr; } #planwrap { position:static !important; } }
   #planwrap { position:sticky; top:64px; align-self:start; }
-  svg { width:100%; height:auto; display:block; }
+  svg { width:100%; height:calc(100vh - 110px); min-height:420px; display:block; }
   .tag { cursor:pointer; }
-  .tag circle { fill:#fff; stroke:var(--acc); stroke-width:0.02; }
-  .tag text { font-size:0.13px; font-weight:700; fill:var(--acc); text-anchor:middle; dominant-baseline:central; }
-  .tag.done circle { fill:var(--ok); stroke:var(--ok); } .tag.done text { fill:#fff; }
-  .tag.sel circle { fill:var(--acc); } .tag.sel text { fill:#fff; }
+  .tag rect { fill:#fff; stroke:var(--acc); stroke-width:0.015; }
+  .tag text { font-size:0.14px; fill:var(--acc); text-anchor:middle; dominant-baseline:central; }
+  .tag text .c { font-weight:700; } .tag text .v { font-weight:500; }
+  .tag.done rect { fill:var(--ok); stroke:var(--ok); } .tag.done text { fill:#fff; }
+  .tag.sel rect { fill:var(--acc); stroke:var(--acc); } .tag.sel text { fill:#fff; }
+  #toggle { background:var(--ink); color:#fff; border:0; border-radius:6px; padding:6px 12px; cursor:pointer; }
   .dim { stroke:var(--acc); stroke-width:0.012; opacity:.55; }
   .dim.sel { stroke-width:0.03; opacity:1; }
   .dim.done { stroke:var(--ok); }
@@ -38,15 +42,16 @@
 <body>
 <header>
   <h1>Flat 60 — measurement sheet</h1>
-  <span class="muted">Type each value in <b>cm</b>. Click a code on the plan to jump to its field. Wall-to-wall = finished surface to finished surface.</span>
+  <span class="muted">Every measure is written on the plan (cm). Click one, or the button, to type real values.</span>
   <span id="progress" class="muted"></span>
+  <button id="toggle">Show numbers ▸</button>
   <button id="copy">Copy for Claude</button>
 </header>
 <main>
   <div id="planwrap"><svg id="plan" xmlns="http://www.w3.org/2000/svg"></svg>
-    <p class="muted">Orange = still to measure · green = filled in. "Plan" column = what the cadastral drawing says.</p>
+    <p class="muted">Orange = still to measure (number shown is from the cadastral drawing) · green = your measured value. Wall-to-wall = finished surface to finished surface.</p>
   </div>
-  <div>
+  <div id="side">
     <div id="forms"></div>
     <h2>Anything else (bulkheads, pipes, sockets, crooked walls…)</h2>
     <textarea id="extra" rows="3" placeholder="Free notes"></textarea>
@@ -160,9 +165,10 @@ ITEMS.forEach(it => {
     dimEls[it.c] = g; tx = (x1+x2)/2; ty = (y1+y2)/2;
   } else [tx, ty] = it.pt;
   const t = el("g", {class:"tag"});
-  el("circle", {cx:tx, cy:ty, r:0.12}, t);
-  el("text", {x:tx, y:ty+0.005}, t).textContent = it.c;
-  t.addEventListener("click", () => select(it.c, true));
+  t._x = tx; t._y = ty;
+  t._r = el("rect", {y:ty-0.1, height:0.2, rx:0.1}, t);
+  t._t = el("text", {x:tx, y:ty+0.005}, t);
+  t.addEventListener("click", () => { setOpen(true); select(it.c, true); });
   tagEls[it.c] = t;
 });
 
@@ -204,6 +210,10 @@ function refresh() {
     const has = !!(state[it.c] && (state[it.c].cm || state[it.c].note));
     if (has) done++;
     rows[it.c].classList.toggle("done", has); tagEls[it.c].classList.toggle("done", has); dimEls[it.c]?.classList.toggle("done", has);
+    const t = tagEls[it.c], cm = state[it.c]?.cm, val = cm ? cm : (it.v == null ? "" : String(Math.round(it.v*100)));
+    t._t.innerHTML = `<tspan class="c">${it.c}</tspan>` + (val ? `<tspan class="v"> ${val}</tspan>` : (has ? `<tspan class="v"> ✓</tspan>` : ""));
+    const w = Math.max(0.22, t._t.getComputedTextLength() + 0.1);
+    t._r.setAttribute("x", t._x - w/2); t._r.setAttribute("width", w);
   });
   document.getElementById("progress").textContent = `${done} / ${ITEMS.length} filled`;
   const out = {};
@@ -211,6 +221,15 @@ function refresh() {
   if (state._extra) out.notes = state._extra;
   document.getElementById("out").value = Object.keys(out).length ? "measurements: " + JSON.stringify(out, null, 1) : "";
 }
+refresh();
+
+function setOpen(on) {
+  document.body.classList.toggle("open", on);
+  document.getElementById("toggle").textContent = on ? "Hide numbers ◂" : "Show numbers ▸";
+  try { localStorage.setItem(KEY + "-open", on ? "1" : ""); } catch(e) {}
+}
+document.getElementById("toggle").onclick = () => setOpen(!document.body.classList.contains("open"));
+setOpen(!!localStorage.getItem(KEY + "-open"));
 refresh();
 
 document.getElementById("copy").onclick = () => {
