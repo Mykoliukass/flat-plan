@@ -84,7 +84,9 @@
       <option value="D" selected>Kitchen D — like C but sink by the fridge, oven + hob on the side run (corner 110, drawers 60) + a separate island in line with the stub wall (default)</option>
     </select>
     <select autocomplete="off" id="barstyle" title="Bar style">
-      <option value="fluted">Bar: fluted wood support + light top</option>
+      <option value="fluted">Bar / table: fluted walnut legs, same top as the worktops</option>
+      <option value="xlegs">Table: oak top on crossed black legs (ref.)</option>
+      <option value="round">Table: round Ø100, walnut sunburst top, black tulip base (ref.)</option>
       <option value="block">Bar: solid oak block with slats</option>
       <option value="shelves">Bar: bar-height table with open shelves</option>
       <option value="none">Bar: none (no bar table)</option>
@@ -96,8 +98,9 @@
       <option value="oak">Fronts: natural oak</option>
     </select>
     <select autocomplete="off" id="ktop" title="Kitchen worktop + island top (owner 2026-12-11: dark marble, not black)">
-      <option value="dark" selected>Tops: dark marble — worktops + island (default)</option>
-      <option value="island">Tops: dark marble island, light worktops</option>
+      <option value="dark" selected>Tops: dark grey stone, concrete look (ref.) — worktops + island (default)</option>
+      <option value="marble">Tops: dark marble — worktops + island</option>
+      <option value="island">Tops: dark grey stone island, light worktops</option>
       <option value="light">Tops: light stone (previous)</option>
     </select>
   </div>
@@ -920,6 +923,40 @@ function darkMarble(w, h) {
   const t = DKM_T.clone(); t.needsUpdate = true; t.repeat.set(w / 2.4, h / 1.2);
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.22, metalness: 0 });
 }
+// owner 2026-12-11 (ref. picture): dark grey stone, concrete look — mottled clouds, fine dark speckle, no veins → covers 1.2 × 1.2 m
+let DKC_T = null;
+function darkConcrete(w, h) {
+  if (!DKC_T) { let sd = 9157; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    DKC_T = canvasTex(512, 512, (g, W, H) => {
+      g.fillStyle = "#4f4f50"; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 320; i++) { const x = r() * W, y = r() * H, rad = 12 + r() * 70, lt = r() > 0.5;
+        const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+        gr.addColorStop(0, lt ? `rgba(122,119,117,${(0.08 + r() * 0.16).toFixed(3)})` : `rgba(30,29,29,${(0.10 + r() * 0.18).toFixed(3)})`);
+        gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr;
+        [-W, 0, W].forEach(ox => [-H, 0, H].forEach(oy => g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2))); }
+      for (let i = 0; i < 14000; i++) { const dk = r() > 0.35; g.fillStyle = dk ? `rgba(26,25,25,${(0.15 + r() * 0.30).toFixed(3)})` : `rgba(140,137,134,${(0.08 + r() * 0.15).toFixed(3)})`;
+        const sz = 0.6 + r() * 1.3; g.fillRect(r() * W, r() * H, sz, sz); }
+    }); }
+  const t = DKC_T.clone(); t.needsUpdate = true; t.repeat.set(w / 1.2, h / 1.2);
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, metalness: 0 });
+}
+// walnut sunburst veneer (round table, ref. picture): 8 book-matched wedges, grain running across each wedge
+let SUN_T = null;
+function sunburstTex() {
+  if (!SUN_T) { let sd = 3301; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    SUN_T = canvasTex(1024, 1024, (g, W, H) => {
+      const c = W / 2, N = 8; g.fillStyle = "#5b3a26"; g.fillRect(0, 0, W, H);
+      for (let k = 0; k < N; k++) { const a0 = k * 2 * Math.PI / N, a1 = a0 + 2 * Math.PI / N;
+        g.save(); g.beginPath(); g.moveTo(c, c); g.arc(c, c, W, a0, a1); g.closePath(); g.clip();
+        g.translate(c, c); g.rotate((a0 + a1) / 2 + (k % 2 ? 0.42 : -0.42));
+        g.fillStyle = k % 2 ? "#61402b" : "#56382a"; g.fillRect(-W, -W, 2 * W, 2 * W);
+        for (let i = -W; i < W; i += 2 + r() * 5) { g.strokeStyle = r() > 0.5 ? `rgba(40,24,14,${(0.15 + r() * 0.35).toFixed(2)})` : `rgba(140,100,70,${(0.08 + r() * 0.18).toFixed(2)})`;
+          g.lineWidth = 0.6 + r() * 1.6; g.beginPath(); g.moveTo(-W, i);
+          for (let x = -W; x <= W; x += 40) g.lineTo(x, i + Math.sin(x * 0.01 + i * 0.05) * 3); g.stroke(); }
+        g.restore(); }
+    }); }
+  return SUN_T;
+}
 // owner 2026-12-11: the bed in emerald velvet — crushed-pile texture (lighter / darker patches, fine fibres) + sheen → covers 0.5 × 0.5 m
 let VEL_T = null;
 function velvetMat(w, h) {
@@ -1322,8 +1359,11 @@ function addFurniture() {
     const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, HB, 20), hv); roll.rotation.x = Math.PI / 2;
     roll.position.set(x0 + 0.035, 1.14, yc); world.add(roll);
     box(x0 + 0.08, yc - W / 2, Lb, W, 0.30, 0.52, mat(0xf4f2ee, {roughness: 0.9}), "mattress");
-    box(x0 + 0.62, yc - W / 2 - 0.02, Lb - 0.51, W + 0.04, 0.52, 0.58, mat(0xd8d1c4, {roughness: 0.95}), "duvet (linen)");
-    box(x0 + 0.08 + Lb + 0.03 - 0.03, yc - W / 2 - 0.02, 0.03, W + 0.04, 0.30, 0.58, mat(0xd8d1c4, {roughness: 0.95}), "duvet (linen)");
+    // owner 2026-12-11 (later): the bedspread in the same emerald velvet, hanging down the sides and the foot end
+    const bsp = S ? velvetMat(Lb, W) : vel, BL = "bedspread — emerald velvet";
+    box(x0 + 0.62, yc - W / 2 - 0.02, Lb - 0.51, W + 0.04, 0.52, 0.58, bsp, BL);
+    box(x0 + 0.08 + Lb + 0.03 - 0.03, yc - W / 2 - 0.02, 0.03, W + 0.04, 0.30, 0.58, bsp, BL);
+    [yc - W / 2 - 0.04, yc + W / 2 + 0.02].forEach(sy => box(x0 + 0.62, sy, Lb - 0.51, 0.02, 0.34, 0.58, bsp, BL));
     [-1, 1].forEach(sg => box(x0 + 0.12, yc + sg * (W / 4) - 0.34, 0.34, 0.68, 0.52, 0.66, mat(0xf7f5f0, {roughness: 0.9}), "pillow"));
     // soft furnishings (owner 2026-12-11): two cushions leaning on the pillows + a rust knitted throw over the foot end
     [[-0.40, 0, 0xbf8a2e, "cushion — ochre velvet"], [0.0, 0.07, 0xe3d8c2, "cushion — oat linen"], [0.40, 0, 0xbf8a2e, "cushion — ochre velvet"]].forEach(([dy, dx, c, l]) => {
@@ -1372,12 +1412,15 @@ function plant(x, y, Hp, R, potCol, label) {
 function addKitchen(WH) {
   if (KITCHEN === "none") return;
   const n0 = world.children.length;
-  const BLK = 0x1c1d1f, ST = 0xb8bbbf, PL = 0x8f8c86;
+  const BLK = 0x1c1d1f, ST = 0xb8bbbf;
   // owner 2026-12-11: wood fronts as an option (the grain is scaled per part, see sizedMat); dark marble tops
   const F = S && KFRONT !== "white" ? (() => { const m = tmat("wood_" + KFRONT, 0.6, 0.8); m.userData.tkey = "wood_" + KFRONT; return m; })() : 0xf1efea;
-  const dkT = (w, d) => S ? darkMarble(w, d) : 0x57524c, TOPLAB = KTOP === "dark" ? "worktop — dark marble, polished" : "worktop";
-  const TOPw = (w, d) => KTOP === "dark" ? dkT(w, d) : 0xb7b3aa, TOPi = (w, d) => KTOP === "light" ? 0xdcd7cf : dkT(w, d);
-  const PULL = mat(0x1c1d1f, {roughness: 0.35, metalness: 0.6});                   // slim black edge pulls
+  const dkT = (w, d) => S ? (KTOP === "marble" ? darkMarble(w, d) : darkConcrete(w, d)) : (KTOP === "marble" ? 0x57524c : 0x555352);
+  const DKNAME = KTOP === "marble" ? "dark marble" : "dark grey stone, concrete look";
+  const TOPLAB = KTOP === "dark" || KTOP === "marble" ? "worktop — " + DKNAME : "worktop";
+  const TOPw = (w, d) => KTOP === "dark" || KTOP === "marble" ? dkT(w, d) : 0xb7b3aa, TOPi = (w, d) => KTOP === "light" ? 0xdcd7cf : dkT(w, d);
+  const PULL = mat(0x1c1d1f, {roughness: 0.35, metalness: 0.6});
+  const PL = F;                                     // owner 2026-12-11: plinths follow the fronts (white / wood)                   // slim black edge pulls
   const Dp = 0.60, TH = 0.90, Y0 = 6.005 - Dp, TALL = Math.min(WH, 2.70);
   const sBase = (a, b, l) => { box(a, Y0 + 0.05, b - a, Dp - 0.05, 0, 0.10, PL); box(a, Y0, b - a, Dp, 0.10, TH - 0.04, F, l); };
   const wBase = (a, b, l) => { box(0, a, Dp - 0.05, b - a, 0, 0.10, PL); box(0, a, Dp, b - a, 0.10, TH - 0.04, F, l); };
@@ -1415,8 +1458,8 @@ function addKitchen(WH) {
     const g = new THREE.Group(); g.position.set(hx, z0, hy); world.add(g);
     const geo = new THREE.BoxGeometry(len, z1 - z0, 0.02), lm = new THREE.Mesh(geo, mat(sizedMat(col, len, z1 - z0))); lm.position.set(len / 2, (z1 - z0) / 2, 0); g.add(lm);
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color: 0x6b6b66})); e.position.copy(lm.position); g.add(e);
-    if (bar) { const hb = new THREE.Mesh(new THREE.BoxGeometry(0.022, bar, 0.022), mat(ST)); hb.position.set(len - 0.05, (z1 - z0) / 2, front * 0.032); g.add(hb); }
-    else {        // owner 2026-12-11 (kitchen finish): slim black edge pull on the free edge — top edge on base units, bottom edge up high
+    if (bar > 0) { const hb = new THREE.Mesh(new THREE.BoxGeometry(0.022, bar, 0.022), mat(ST)); hb.position.set(len - 0.05, (z1 - z0) / 2, front * 0.032); g.add(hb); }
+    else if (bar === 0) {        // owner 2026-12-11 (kitchen finish): slim black edge pull on the free edge — top edge on base units, bottom edge up high
       const pl = Math.min(0.20, len * 0.45), pm = new THREE.Mesh(new THREE.BoxGeometry(pl, 0.012, 0.02), PULL);
       pm.position.set(len - 0.03 - pl / 2, z0 < 1.2 ? z1 - z0 - 0.006 : 0.006, front * 0.02); g.add(pm); }
     makeClickable(g, id, label);
@@ -1461,18 +1504,19 @@ function addKitchen(WH) {
       box(sx - 0.18, sy - 0.18, 0.36, 0.36, 0.30, 0.315, BLK, null);
     } };
   const bar = (BY1, pre, BD = 0.70) => {
-    if (BARSTYLE === "none") return;                               // owner 2026-12-07: option without the bar
+    const BK = BARSTYLE === "xlegs" || BARSTYLE === "round" ? "fluted" : BARSTYLE;
+    if (BK === "none") return;                               // owner 2026-12-07: option without the bar
     // --- bar off the end of the west run: 1 m beyond the unit fronts, stools on the sofa side
     // comment #15 (2026-12-06): bar lengthened so its end lines up with the corridor (stub) wall, x = 2.225
     // owner 2026-12-06 (later): top 70 deep (grows towards the sofa), two more stools on the kitchen side
     // (40-deep cabinets under the top were tried and removed again 2026-12-07 — open underneath)
     const BY0 = BY1 - BD, BX1 = 2.225, BDc = Math.round(BD * 100);
-    if (BARSTYLE === "fluted") {                   // thin light top on a fluted walnut end panel (ref. photo)
-      box(0, BY0, BX1, BD, TH - 0.03, TH, TOPi(BX1, BD), "bar top 2.23 × 0." + BDc + " m (" + (KTOP === "light" ? "light stone-look" : "dark marble") + ", 3 cm) — ends in line with the corridor wall");
+    if (BK === "fluted") {                   // thin light top on a fluted walnut end panel (ref. photo)
+      box(0, BY0, BX1, BD, TH - 0.03, TH, TOPi(BX1, BD), "bar top 2.23 × 0." + BDc + " m (" + (KTOP === "light" ? "light stone-look" : DKNAME) + ", 3 cm) — ends in line with the corridor wall");
       box(BX1 - 0.10, BY0 + 0.04, 0.10, BD - 0.08, 0, TH - 0.03, S ? tmat(fluteKey("wood_walnut"), BD, TH) : C.wood, "bar support — fluted walnut");
       [1.05, 1.55].forEach(sx => stool(sx, BY0 - 0.12, "fluted"));
       [1.05, 1.55].forEach(sx => stool(sx, BY1 + 0.10, "fluted", 1));
-    } else if (BARSTYLE === "block") {             // solid light-oak block with horizontal grooves, top overhangs on the stool side
+    } else if (BK === "block") {             // solid light-oak block with horizontal grooves, top overhangs on the stool side
       box(0, BY0, BX1, BD, TH - 0.04, TH, S ? tmat("wood_oak", BX1, BD) : C.wood, "bar top 2.23 × 0." + BDc + " m (oak)");
       box(Dp + 0.02, BY0 + (BD - 0.32) / 2, BX1 - Dp - 0.02, 0.32, 0, TH - 0.04, S ? tmat(fluteKey("wood_oak", true), 1.0, TH) : C.wood, "bar block — oak with horizontal slats");
       [1.05, 1.55].forEach(sx => stool(sx, BY0 - 0.10, "block"));
@@ -1501,11 +1545,31 @@ function addKitchen(WH) {
     const lab = "island " + IL.toFixed(2) + " × " + ID.toFixed(2) + " m (by the stub wall)";
     const kind = BARSTYLE, ZT = kind === "shelves" ? 1.02 : TH;
     if (kind === "fluted") {
-      box(XW, IY0, ID, IL, ZT - 0.03, ZT, TOPi(ID, IL), lab + (KTOP === "light" ? " — light stone-look top, 3 cm" : " — dark marble top, 3 cm"));
+      box(XW, IY0, ID, IL, ZT - 0.03, ZT, TOPi(ID, IL), lab + (KTOP === "light" ? " — light stone-look top, 3 cm" : " — " + DKNAME + " top, 3 cm"));
       const fl = S ? tmat(fluteKey("wood_walnut"), 0.4, ZT) : C.wood;
       // owner 2026-12-08: 4 legs instead of 2 end panels — each panel split in three, the middle dropped, the outer thirds out to the corners
       const LW = (ID - 2 * OV) / 3;
       [IY0 + 0.04, IY1 - 0.10].forEach(y => [XW + 0.03, XE - 0.03 - LW].forEach(x => box(x, y, LW, 0.06, 0, ZT - 0.03, fl, "island leg — fluted walnut")));
+    } else if (kind === "xlegs") {                 // owner 2026-12-11 (ref. picture): oak top on four crossed black steel legs
+      box(XW, IY0, ID, IL, ZT - 0.03, ZT, S ? tmat("wood_oak", ID, IL) : C.wood, lab + " — natural oak top on crossed black legs");
+      const cx = XW + ID / 2, cy = IY0 + IL / 2, legM = mat(0x232426, {roughness: 0.55, metalness: 0.3});
+      [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sx, sy], k) => {
+        const a = new THREE.Vector3(cx + sx * 0.25, 0, cy + sy * 0.40);                         // foot
+        const tw = k % 2 ? 1 : -1, b = new THREE.Vector3(cx - sx * 0.10 + tw * 0.06, ZT - 0.03, cy - sy * 0.12 - tw * 0.04);   // under the top, past the centre
+        const d = b.clone().sub(a), Lg = d.length(), m = new THREE.Mesh(new THREE.BoxGeometry(0.045, Lg, 0.045), legM);
+        m.position.copy(a.clone().add(b).multiplyScalar(0.5)); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+        world.add(m); m.userData.label = "table leg — black steel, crossed"; pickables.push(m); });
+      box(cx - 0.16, cy - 0.20, 0.32, 0.40, ZT - 0.05, ZT - 0.03, 0x232426, null);             // mounting plate
+    } else if (kind === "round") {                 // owner 2026-12-11 (ref. picture): round Ø100, same centre, walnut sunburst top, black tulip base
+      const cx = XW + ID / 2, cy = IY0 + IL / 2, R = 0.50, blk = mat(0x1b1b1c, {roughness: 0.45});
+      const edge = S ? tmat("wood_walnut", 3.1, 0.03) : mat(C.wood), topT = sunburstTex();
+      const topM = new THREE.MeshStandardMaterial({ map: topT, roughness: 0.45 });
+      const tp = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.03, 72), [edge, topM, edge]);
+      tp.position.set(cx, ZT - 0.015, cy); world.add(tp); tp.userData.label = "round table Ø100 — walnut sunburst veneer top"; pickables.push(tp);
+      const prof = [[0, 0], [0.24, 0], [0.25, 0.008], [0.23, 0.022], [0.09, 0.045], [0.055, 0.12], [0.045, 0.40], [0.055, 0.70], [0.10, ZT - 0.05], [0.13, ZT - 0.03], [0, ZT - 0.03]]
+        .map(([r_, z]) => new THREE.Vector2(r_, z));
+      const base = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), blk); base.position.set(cx, 0, cy); world.add(base);
+      base.userData.label = "tulip base — black"; pickables.push(base);
     } else if (kind === "block") {
       box(XW, IY0, ID, IL, ZT - 0.04, ZT, S ? tmat("wood_oak", ID, IL) : C.wood, lab + " — oak top");
       box(XW + OV, IY0 + 0.05, ID - 2 * OV, IL - 0.10, 0, ZT - 0.04, S ? tmat(fluteKey("wood_oak", true), 1.0, ZT) : C.wood, "island block — oak with horizontal slats");
@@ -1516,9 +1580,16 @@ function addKitchen(WH) {
       [0.04, 0.28, 0.52, 0.76].forEach(z => box(XW, IY0 + 0.02, ID, 0.28, z, z + 0.02, oak, "open shelf (living-room end)"));
       box(XW, IY1 - 0.04, ID, 0.04, 0, ZT - 0.03, oak, "island end panel (kitchen end)");
     }
+    if (kind === "round") {                       // 4 stools round the table, each facing the centre
+      const cx = XW + ID / 2, cy = IY0 + IL / 2;
+      [45, 135, 225, 315].forEach(deg => { const f = deg * Math.PI / 180, n1 = world.children.length;
+        stool(0, 0, "fluted", 1);
+        const g = new THREE.Group(); g.position.set(cx + Math.cos(f) * 0.62, 0, cy + Math.sin(f) * 0.62); g.rotation.y = Math.PI / 2 - f;
+        world.children.slice(n1).forEach(o => g.add(o)); world.add(g); });
+      return; }
     [[XE + 0.10, 1], [XW - 0.10, -1]].forEach(([sx, side]) => [0, 1].forEach(i => {   // 2 stools on the living-room side, 2 on the kitchen side
       const n1 = world.children.length, sy = IY0 + IL / 2 + (i - 0.5) * 0.50;
-      stool(0, 0, kind, 1);
+      stool(0, 0, kind === "xlegs" ? "fluted" : kind, 1);
       const g = new THREE.Group(); g.position.set(sx, 0, sy); g.rotation.y = side * Math.PI / 2;
       world.children.slice(n1).forEach(o => g.add(o)); world.add(g); }));
   };
@@ -1633,12 +1704,15 @@ function addKitchen(WH) {
     // fridge 60 in the tall column — comment #18 (2026-12-06): NOT hidden behind a cabinet door any more: a stainless fridge
     // standing on its own feet (like Kitchen B, then called C), hinge on the stub-wall side so it opens towards the worktop; cabinet above stays
     const fx0 = 1.5, fx1 = 2.095, FH = 1.90;
-    hollowS(fx0, fx1, 0.02, FH, [0.55, 0.90, 1.25], ST, LINER);                          // stainless body, white liner
-    [0.55, 0.90, 1.25].forEach(z => box(fx0 + t, Y0 + 0.02, fx1 - fx0 - 2 * t, Dp - 0.06, z + t, z + t + 0.004, GLASS, "glass shelf"));
-    box(fx0 + t, Y0 + 0.03, fx1 - fx0 - 2 * t, Dp - 0.08, 0.04, 0.50, 0xe4e6e8, "freezer drawers");
+    const FG = 0x5c5f63;                              // owner 2026-12-11: dark silver (brushed) fridge, ref. picture
+    hollowS(fx0, fx1, 0.02, FH, [0.75, 1.05, 1.35], FG, LINER);                          // dark-silver body, white liner
+    [0.75, 1.05, 1.35].forEach(z => box(fx0 + t, Y0 + 0.02, fx1 - fx0 - 2 * t, Dp - 0.06, z + t, z + t + 0.004, GLASS, "glass shelf"));
+    box(fx0 + t, Y0 + 0.03, fx1 - fx0 - 2 * t, Dp - 0.08, 0.04, 0.60, 0xe4e6e8, "freezer drawers");
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.01, 0.05), new THREE.MeshBasicMaterial({color: 0xffffff}));
     lamp.position.set((fx0 + fx1) / 2, 1.84, Y0 + 0.30); world.add(lamp);
-    leaf("kb:fridge", fx1 - 0.002, Y0 - 0.011, 0.03, FH - 0.01, fx1 - fx0 - 0.004, Rf, -270, ST, "fridge-freezer 60×190, stainless (freestanding look, not behind a cabinet door)", 1, 0.9);
+    leaf("kb:freezer", fx1 - 0.002, Y0 - 0.011, 0.03, 0.62, fx1 - fx0 - 0.004, Rf, -270, FG, "fridge-freezer 60×190, dark silver — freezer door", 1, -1);
+    leaf("kb:fridge", fx1 - 0.002, Y0 - 0.011, 0.67, FH - 0.01, fx1 - fx0 - 0.004, Rf, -270, FG, "fridge-freezer 60×190, dark silver — fridge door (handle-less, recessed grip)", 1, -1);
+    box(fx0 + 0.004, Y0 - 0.016, fx1 - fx0 - 0.008, 0.035, 0.62, 0.67, 0x18191b, "recessed grip band (black)");
     hollowS(fx0, fx1, FH + 0.02, TALL, []);
     // owner 2026-12-11: the cabinet above the fridge opens like a normal door, to the side (hinged on the stub-wall side like the fridge)
     leaf("kb:fridgeTop", fx1 - 0.002, Y0 - 0.011, FH + 0.04, TALL - 0.01, fx1 - fx0 - 0.004, Rf, -265, F, "cabinet above the fridge (side-hinged door)", 1);
