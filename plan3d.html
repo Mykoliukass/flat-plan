@@ -1434,7 +1434,15 @@ function addKitchen(WH) {
   const sink = (cx, cy, alongX, w = 0.50) => { const a = alongX ? w : 0.42, b = alongX ? 0.42 : w;
     box(cx - a / 2, cy - b / 2, a, b, TH - 0.002, TH + 0.002, ST, "sink (stainless)");
     box(cx - a / 2 + 0.025, cy - b / 2 + 0.025, a - 0.05, b - 0.05, TH + 0.0005, TH + 0.003, 0x7d8085, "sink bowl");
-    alongX ? cyl(cx, 6.005 - 0.06, TH, TH + 0.32, 0.012, ST, "kitchen tap") : cyl(0.06, cy, TH, TH + 0.32, 0.012, ST, "kitchen tap"); };
+    // owner 2026-12-11: brushed black kitchen tap — round body, high arched spout reaching over the bowl, side lever
+    { const bm = new THREE.MeshStandardMaterial({ color: lin(0x262626), roughness: 0.42, metalness: 0.75 }), g = new THREE.Group(), lab = "kitchen tap — brushed black, high arched spout";
+      const add = (geo, x, y, z, rz = 0) => { const m = new THREE.Mesh(geo, bm); m.position.set(x, y, z); m.rotation.z = rz; g.add(m); m.userData.label = lab; pickables.push(m); };
+      add(new THREE.CylinderGeometry(0.026, 0.028, 0.02, 28), 0, 0.01, 0);                   // deck rose
+      add(new THREE.CylinderGeometry(0.017, 0.019, 0.30, 28), 0, 0.17, 0);                   // body
+      add(new THREE.TorusGeometry(0.105, 0.012, 14, 36, Math.PI), 0.105, 0.32, 0);          // arched spout
+      add(new THREE.CylinderGeometry(0.014, 0.012, 0.035, 20), 0.21, 0.305, 0);              // aerator end
+      add(new THREE.CylinderGeometry(0.009, 0.009, 0.07, 12), 0, 0.20, 0.045, 0); g.children[g.children.length - 1].rotation.x = Math.PI / 2;   // lever
+      g.position.set(alongX ? cx : 0.06, TH, alongX ? 6.005 - 0.06 : cy); g.rotation.y = alongX ? Math.PI / 2 : 0; world.add(g); } };
   const hob = (cx, cy, alongX) => { const a = alongX ? 0.58 : 0.51, b = alongX ? 0.51 : 0.58;
     box(cx - a / 2, cy - b / 2, a, b, TH, TH + 0.006, BLK, "electric hob 60 (induction)");
     [[-1, -1, 0.09], [1, -1, 0.07], [-1, 1, 0.07], [1, 1, 0.09]].forEach(([i, j, r]) => cyl(cx + i * a / 4.4, cy + j * b / 4.4, TH + 0.006, TH + 0.008, r, 0x3b3c40, null)); };
@@ -1472,14 +1480,14 @@ function addKitchen(WH) {
     makeClickable(g, id, label);
     registerMover(id, k => { g.rotation.x = k * 80 * Math.PI / 180; }); };
   // pull-out drawer: front + tray; dir = "W" (west run, slides east) or "S" (kitchen wall, slides north)
-  const drawer = (id, dir, a, b, z0, z1, label, col = F, inner = IN, front = true) => {
-    const g = new THREE.Group(); world.add(g);
+  const drawer = (id, dir, a, b, z0, z1, label, col = F, inner = IN, front = true, boxTop = null) => {
+    const g = new THREE.Group(); world.add(g); const zt = boxTop == null ? z1 - 0.05 : boxTop;
     if (dir === "W") { piece(g, Dp - 0.02, a + 0.004, 0.02, b - a - 0.008, z0, z1, col);
-      piece(g, 0.04, a + 0.03, Dp - 0.08, 0.012, z0 + 0.03, z1 - 0.05, inner); piece(g, 0.04, b - 0.042, Dp - 0.08, 0.012, z0 + 0.03, z1 - 0.05, inner);
-      piece(g, 0.04, a + 0.03, Dp - 0.08, b - a - 0.06, z0 + 0.02, z0 + 0.032, inner); piece(g, 0.04, a + 0.03, 0.012, b - a - 0.06, z0 + 0.03, z1 - 0.05, inner); }
+      piece(g, 0.04, a + 0.03, Dp - 0.08, 0.012, z0 + 0.03, zt, inner); piece(g, 0.04, b - 0.042, Dp - 0.08, 0.012, z0 + 0.03, zt, inner);
+      piece(g, 0.04, a + 0.03, Dp - 0.08, b - a - 0.06, z0 + 0.02, z0 + 0.032, inner); piece(g, 0.04, a + 0.03, 0.012, b - a - 0.06, z0 + 0.03, zt, inner); }
     else { piece(g, a + 0.004, Y0 - 0.02, b - a - 0.008, 0.02, z0, z1, col);
-      piece(g, a + 0.03, Y0 + 0.02, 0.012, Dp - 0.08, z0 + 0.03, z1 - 0.05, inner); piece(g, b - 0.042, Y0 + 0.02, 0.012, Dp - 0.08, z0 + 0.03, z1 - 0.05, inner);
-      piece(g, a + 0.03, Y0 + 0.02, b - a - 0.06, Dp - 0.08, z0 + 0.02, z0 + 0.032, inner); piece(g, a + 0.03, Y0 + Dp - 0.072, b - a - 0.06, 0.012, z0 + 0.03, z1 - 0.05, inner); }
+      piece(g, a + 0.03, Y0 + 0.02, 0.012, Dp - 0.08, z0 + 0.03, zt, inner); piece(g, b - 0.042, Y0 + 0.02, 0.012, Dp - 0.08, z0 + 0.03, zt, inner);
+      piece(g, a + 0.03, Y0 + 0.02, b - a - 0.06, Dp - 0.08, z0 + 0.02, z0 + 0.032, inner); piece(g, a + 0.03, Y0 + Dp - 0.072, b - a - 0.06, 0.012, z0 + 0.03, zt, inner); }
     if (front && col === ST) { if (dir === "S") piece(g, a + 0.1, Y0 - 0.05, b - a - 0.2, 0.022, z1 - 0.07, z1 - 0.048, ST); }
     else if (front) { const pl = Math.min(0.24, (b - a) * 0.5), mid = (a + b) / 2;      // black edge pull, centred on the top edge
       if (dir === "W") piece(g, Dp, mid - pl / 2, 0.018, pl, z1 - 0.014, z1 - 0.002, PULL); else piece(g, mid - pl / 2, Y0 - 0.038, pl, 0.018, z1 - 0.014, z1 - 0.002, PULL); }
@@ -1676,9 +1684,17 @@ function addKitchen(WH) {
       }
       hollowS(1.2, 1.5, 0.10, TH - 0.04, [0.45]);
       // comment #27 (2026-12-07): two big drawers instead of the door — baking equipment
+      // owner 2026-12-11: ONE tall front; behind it two drawers — the deep bottom one is fixed to the front and comes out with it,
+      // the upper one is an inner drawer on its own runners (open the front, then pull it separately)
       box(1.2, Y0 + 0.02, 0.30, Dp - 0.04, 0.10, TH - 0.04, F, null);
-      drawer("kb:c30a", "S", 1.2, 1.5, 0.12, 0.47, "lower baking drawer — ideas: baking trays + cooling racks on edge, cake tins, mixing bowls, rolls of baking paper + foil, cutting boards on edge (inside ≈ 24 × 52 × 28 cm)");
-      drawer("kb:c30b", "S", 1.2, 1.5, 0.49, TH - 0.06, "upper baking drawer — ideas: kitchen scale, hand mixer, rolling pin, cookie cutters, piping bags, measuring cups (inside ≈ 24 × 52 × 28 cm)");
+      drawer("kb:c30a", "S", 1.2, 1.5, 0.12, TH - 0.06, "tall drawer front + deep bottom drawer — baking trays + cooling racks on edge, cake tins, mixing bowls, rolls of baking paper + foil (inside ≈ 24 × 52 × 30 cm); behind the front sits a separate inner drawer", F, IN, true, 0.46);
+      { const g = new THREE.Group(), z0 = 0.50, z1 = TH - 0.09, yb = Y0 + 0.012; world.add(g);
+        piece(g, 1.2 + 0.03, yb, 0.24, 0.014, z0, z1, IN);                                                       // low inner front
+        piece(g, 1.2 + 0.03, yb + 0.014, 0.012, Dp - 0.10, z0, z1 - 0.02, IN); piece(g, 1.5 - 0.042, yb + 0.014, 0.012, Dp - 0.10, z0, z1 - 0.02, IN);
+        piece(g, 1.2 + 0.03, yb + 0.014, 0.24, Dp - 0.10, z0, z0 + 0.012, IN); piece(g, 1.2 + 0.03, Y0 + Dp - 0.072, 0.24, 0.012, z0, z1 - 0.02, IN);
+        piece(g, 1.27, yb - 0.006, 0.10, 0.006, z1 - 0.03, z1 - 0.012, PULL);                                     // slim grip
+        makeClickable(g, "kb:c30b", "inner drawer (behind the tall front, pulls out on its own) — kitchen scale, hand mixer, rolling pin, cookie cutters, piping bags, measuring cups (inside ≈ 24 × 50 × 20 cm)");
+        registerMover("kb:c30b", k => { g.position.z = -0.38 * k; }); }
     }
     // comment #20 + owner (2026-12-06): appliance garage removed — the corner worktop is free. The microwave (59.5 × 34.7 × 38.8,
     // owner's model) is built into the wall cabinets just right of the corner, bottom in line with the cabinets (1.55)
