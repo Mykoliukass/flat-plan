@@ -225,7 +225,10 @@ for py in (3.305, 3.805, 4.305):                                        # 3 pend
 light("ceiling_light", "AREA", 70, NEUTRAL, b(1.75, 1.20, CEIL - 0.055), shape="DISK", size=0.47)   # Ø 50 over the coffee table
 for lx in (2.60, 3.20):                                                 # linear profiles, hall → room
     light("linear_led", "AREA", 45, NEUTRAL, b(lx, 5.95, CEIL - 0.01), shape="RECTANGLE", size=0.035, size_y=2.10)
-for (sx, sy, d) in ((0.0, 2.70, 1), (3.72, 2.28, -1), (3.72, 0.30, -1)):   # up + down wall lights
+# owner 2026-12-11: floor lamp (torchère) at (0.24, 2.62) instead of the wall light there — bowl at 1.78, light thrown up at the ceiling
+light("floor_lamp_up", "SPOT", 38, ACCENT, b(0.24, 2.62, 1.80), rot=(math.pi, 0, 0), spot_size=2.4, spot_blend=0.8, shadow_soft_size=0.10)
+light("floor_lamp_glow", "POINT", 4, ACCENT, b(0.24, 2.62, 1.84), shadow_soft_size=0.10)
+for (sx, sy, d) in ((3.72, 2.28, -1), (3.72, 0.30, -1)):                  # up + down wall lights
     for up in (1, -1):
         light("sconce", "SPOT", 10, ACCENT, b(sx + d * 0.05, sy, 1.75 + up * 0.09), rot=((0, 0, 0) if up < 0 else (math.pi, 0, 0)),
               spot_size=1.2, spot_blend=0.5, shadow_soft_size=0.02)

@@ -89,6 +89,17 @@
       <option value="shelves">Bar: bar-height table with open shelves</option>
       <option value="none">Bar: none (no bar table)</option>
     </select>
+    <select autocomplete="off" id="kfront" title="Kitchen cabinet fronts (owner 2026-12-11: a couple of wood options)">
+      <option value="white" selected>Fronts: warm white (default)</option>
+      <option value="walnut">Fronts: walnut</option>
+      <option value="smoked">Fronts: smoked oak</option>
+      <option value="oak">Fronts: natural oak</option>
+    </select>
+    <select autocomplete="off" id="ktop" title="Kitchen worktop + island top (owner 2026-12-11: dark marble, not black)">
+      <option value="dark" selected>Tops: dark marble — worktops + island (default)</option>
+      <option value="island">Tops: dark marble island, light worktops</option>
+      <option value="light">Tops: light stone (previous)</option>
+    </select>
   </div>
   <div class="grp"><span class="cap">Lighting</span>
     <select autocomplete="off" id="lighting"><option value="baked" selected>Realistic (Blender) — day</option><option value="evening">Realistic (Blender) — evening, lamps only</option><option value="standard">Standard</option></select>
@@ -181,7 +192,7 @@ function mat(c, opts={}) {
 // Box from plan rect (x,y,w,d) and height range z0..z1
 function box(x,y,w,d,z0,z1,color,label,opts={}) {
   const g = new THREE.BoxGeometry(w, z1-z0, d);
-  const m = new THREE.Mesh(g, mat(color, opts));
+  const m = new THREE.Mesh(g, mat(sizedMat(color, Math.max(w, d), z1 - z0), opts));
   m.position.set(x+w/2, (z0+z1)/2, y+d/2);
   world.add(m);
   if (!opts.transparent && !opts.noEdges && !(color && color.isMaterial && S)) {
@@ -191,6 +202,8 @@ function box(x,y,w,d,z0,z1,color,label,opts={}) {
   if (label) { m.userData.label = label; pickables.push(m); }
   return m;
 }
+// a material marked with userData.tkey (kitchen wood fronts) is re-made per part, so the grain keeps its real size
+function sizedMat(c, w, h) { return c && c.isMaterial && c.userData.tkey ? tmat(c.userData.tkey, w, h) : c; }
 function prism(poly, z0, z1, color, label) {           // extruded plan polygon
   const s = new THREE.Shape(poly.map(([x,y]) => new THREE.Vector2(x, -y)));
   const g = new THREE.ExtrudeGeometry(s, {depth:z1-z0, bevelEnabled:false});
@@ -696,7 +709,7 @@ function fluteKey(key, horiz = false) {
   MATP[fk] = Object.assign({}, MATP[key], { normal: nk, normalScale: 1.4 });
   return fk;
 }
-let FIXTURES = "brass", MIRROR = "pebble", WOODFLUTE = "flat", BARSTYLE = "fluted", BASINSTYLE = "integrated";
+let FIXTURES = "brass", MIRROR = "pebble", WOODFLUTE = "flat", BARSTYLE = "fluted", BASINSTYLE = "integrated", KFRONT = "white", KTOP = "dark";
 // brushed bronze: warm and only partly metallic, so it still reads as bronze (not black) in the dim, baked bathroom
 const bronze       = () => new THREE.MeshStandardMaterial({color: lin(0xb3814f), metalness: 0.6, roughness: 0.34});
 // non-plumbing metal (towel rail, glass profiles, door handles): with "Bronze plumbing" these stay matte black (owner, 2026-11-30)
@@ -882,6 +895,45 @@ function tmat(key, w, h) {
   if (M.rough) o.roughnessMap = tile(TEX[M.rough].t);                // per-tile gloss (zellige)
   return M.physical ? new THREE.MeshPhysicalMaterial(Object.assign(o, { clearcoat: M.clearcoat, clearcoatRoughness: M.clearcoatRoughness }))
                     : new THREE.MeshStandardMaterial(o);
+}
+// owner 2026-12-11: dark marble for the kitchen tops — dark warm grey (not black), soft clouds, fine light veins → covers 2.4 × 1.2 m
+let DKM_T = null;
+function darkMarble(w, h) {
+  if (!DKM_T) { let sd = 4711; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    DKM_T = canvasTex(1024, 512, (g, W, H) => {
+      g.fillStyle = "#47433f"; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 260; i++) { const x = r() * W, y = r() * H, rad = 20 + r() * 110, lt = r() > 0.45;
+        const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+        gr.addColorStop(0, lt ? `rgba(128,119,108,${(0.08 + r() * 0.14).toFixed(3)})` : `rgba(24,22,20,${(0.10 + r() * 0.16).toFixed(3)})`);
+        gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr;
+        [-W, 0, W].forEach(ox => [-H, 0, H].forEach(oy => g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2))); }
+      for (let i = 0; i < 6000; i++) { g.fillStyle = r() > 0.5 ? `rgba(140,132,122,${(0.06 + r() * 0.12).toFixed(3)})` : `rgba(22,20,18,${(0.08 + r() * 0.14).toFixed(3)})`;
+        const sz = 0.6 + r() * 1.6; g.fillRect(r() * W, r() * H, sz, sz); }
+      for (let i = 0; i < 16; i++) {                        // veins: long, wandering, mostly fine, a few brighter
+        let x = r() * W, y = r() * H, ang = (r() - 0.5) * 0.9 + (r() < 0.5 ? 0.35 : -0.35);
+        const wd = 1.2 + r() * 3.2, a = (0.30 + r() * 0.45).toFixed(2);
+        g.strokeStyle = `rgba(206,198,186,${a})`; g.lineWidth = wd; g.beginPath(); g.moveTo(x, y);
+        for (let st = 0; st < 110; st++) { ang += (r() - 0.5) * 0.35; x += Math.cos(ang) * 11; y += Math.sin(ang) * 11;
+          g.lineTo(x, y); if (r() < 0.05) { g.stroke(); g.lineWidth = wd * (0.3 + r() * 0.5); g.beginPath(); g.moveTo(x, y); } }
+        g.stroke(); }
+    }); }
+  const t = DKM_T.clone(); t.needsUpdate = true; t.repeat.set(w / 2.4, h / 1.2);
+  return new THREE.MeshStandardMaterial({ map: t, roughness: 0.22, metalness: 0 });
+}
+// owner 2026-12-11: the bed in emerald velvet — crushed-pile texture (lighter / darker patches, fine fibres) + sheen → covers 0.5 × 0.5 m
+let VEL_T = null;
+function velvetMat(w, h) {
+  if (!VEL_T) { let sd = 2024; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    VEL_T = canvasTex(256, 256, (g, W, H) => {
+      g.fillStyle = "#0f5640"; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 90; i++) { const x = r() * W, y = r() * H, rad = 8 + r() * 36, lt = r() > 0.5;
+        const gr = g.createRadialGradient(x, y, 0, x, y, rad);
+        gr.addColorStop(0, lt ? "rgba(74,160,124,0.26)" : "rgba(3,32,22,0.32)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr;
+        [-W, 0, W].forEach(ox => [-H, 0, H].forEach(oy => g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2))); }
+      for (let i = 0; i < 7000; i++) { g.fillStyle = r() > 0.5 ? "rgba(96,176,140,0.10)" : "rgba(0,22,15,0.16)"; g.fillRect(r() * W, r() * H, 1, 1 + r() * 3); }
+    }); }
+  const t = VEL_T.clone(); t.needsUpdate = true; t.repeat.set(w / 0.5, h / 0.5);
+  const m = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.9, metalness: 0 }); m.sheen = lin(0x6fd6a6); return m;
 }
 const brass     = () => new THREE.MeshStandardMaterial({color: lin(0xc9a465), metalness: 1, roughness: 0.32});
 const ceramic   = () => new THREE.MeshPhysicalMaterial({color: lin(0xf7f5f0), roughness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.06});
@@ -1086,7 +1138,7 @@ function applyBake() {
 }
 let BAKE_ENV = 0.55;
 let BAKE_INTENSITY = 1.25 / Math.PI;         // set from lightmap.json (three.js multiplies lightmaps by π)
-const BAKE_VER = "2026-12-08b";                 // bump after each re-bake so browsers fetch the new files
+const BAKE_VER = "2026-12-11a";                 // bump after each re-bake so browsers fetch the new files
 
 /* ---- export for Blender: open plan3d.html?export-bake locally with `python3 bake/receive_export.py` running ----
    Exports every bake candidate in world coordinates as b0..bN (same order applyBake uses), plain colours only
@@ -1171,7 +1223,9 @@ const LIGHTS = {
   pendants: [[1.80, 3.305], [1.80, 3.805], [1.80, 4.305]], pendantZ: 1.62,
   ceiling: [1.75, 1.20],
   linear: [[2.60, 4.90, 7.00], [3.20, 4.90, 7.00]],
-  sconces: [[0.0, 2.70, 1], [3.72, 2.28, -1], [3.72, 0.30, -1]], sconceZ: 1.75,
+  sconces: [[3.72, 2.28, -1], [3.72, 0.30, -1]], sconceZ: 1.75,
+  // owner 2026-12-11: the wall light on the west wall between the sofa and the kitchen (y 2.70) replaced by a floor lamp (torchère)
+  floorLamp: [0.24, 2.62], floorLampZ: 1.78,
 };
 function livingLights(H, WH) {
   const n0 = world.children.length, cool = new THREE.Color(2.6, 2.4, 2.1), warm = new THREE.Color(3, 2.1, 1.25);
@@ -1200,8 +1254,15 @@ function livingLights(H, WH) {
     box(dir > 0 ? x : x - 0.09, y - 0.06, 0.09, 0.12, LIGHTS.sconceZ - 0.09, LIGHTS.sconceZ + 0.09, blk, "wall light, up + down (accent 2700 K)");
     [-1, 1].forEach(s => { const g = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.10), new THREE.MeshBasicMaterial({color: warm}));
       g.rotation.x = s * Math.PI / 2; g.position.set(x + dir * 0.045, LIGHTS.sconceZ + s * 0.0905, y); world.add(g); }); });
+  { const [x, y] = LIGHTS.floorLamp, Z = LIGHTS.floorLampZ, lab = "floor lamp — uplighter (torchère), warm 2700 K";
+    cyl(x, y, 0, 0.018, 0.14, blk, lab); cyl(x, y, 0.018, Z - 0.06, 0.010, blk, lab);
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.05, 0.10, 40, 1, true), mat(0x1c1d1f, {roughness: 0.45, side: THREE.DoubleSide}));
+    bowl.position.set(x, Z, y); world.add(bowl); bowl.userData.label = lab; pickables.push(bowl);
+    const d = new THREE.Mesh(new THREE.CircleGeometry(0.15, 32), new THREE.MeshBasicMaterial({color: warm})); d.rotation.x = -Math.PI / 2;
+    d.position.set(x, Z + 0.02, y); world.add(d); }
   if (live) {
     const C4 = lin(0xffe3c4), C27 = lin(0xffb877);
+    { const L = new THREE.PointLight(C27, 0.6, 4, 2); L.position.set(LIGHTS.floorLamp[0], H - 0.35, LIGHTS.floorLamp[1]); world.add(L); }
     LIGHTS.pendants.forEach(([x, y]) => { const L = new THREE.SpotLight(C4, 0.9, 4, 1.0, 0.6, 2); L.position.set(x, LIGHTS.pendantZ, y); L.target.position.set(x, 0, y); world.add(L); world.add(L.target); });
     { const L = new THREE.PointLight(C4, 0.9, 6, 2); L.position.set(LIGHTS.ceiling[0], H - 0.15, LIGHTS.ceiling[1]); world.add(L); }
     LIGHTS.linear.forEach(([x, y0, y1]) => [0.25, 0.75].forEach(f => { const L = new THREE.PointLight(C4, 0.35, 3, 2); L.position.set(x, H - 0.12, y0 + f * (y1 - y0)); world.add(L); }));
@@ -1221,13 +1282,19 @@ function addFurniture() {
     g.traverse(o => { if (o.isMesh) { const m = o.material.clone(), r = role[m.name];
       if (r) { m.color = lin(pal[r[0]]).multiplyScalar(2); m.sheen = lin(pal[r[1]]); m.sheenRoughness = 0.5; }   // baked grey 0.5 × 2 × colour
       o.material = m; o.userData.label = r ? r[2] : "sofa leg (walnut)"; pickables.push(o); } });
+    // owner 2026-12-11: legs 20 % longer — each leg stretched down from its top, the rest of the sofa lifted by the difference
+    const legs = []; g.traverse(o => { if (o.isMesh && o.material.name === "wood") legs.push(o); });
+    if (legs.length) { g.updateMatrixWorld(true); const lb = new THREE.Box3(); legs.forEach(o => lb.expandByObject(o));
+      g.position.y += 0.2 * (lb.max.y - lb.min.y);
+      legs.forEach(o => { const gb = o.geometry.clone(); gb.computeBoundingBox(); const yT = gb.boundingBox.max.y;
+        gb.translate(0, -yT, 0); gb.scale(1, 1.2, 1); gb.translate(0, yT, 0); o.geometry = gb; }); }
   } else if (FURN_SOFA) {               // box version until the Blender sofa has loaded (or if it can't)
     if (!SOFA_STATE) loadSofa();
     const pal = SOFAPAL[SOFACOL] || SOFAPAL.petrol;
     const v = mat(pal.body, {roughness: 0.92}), vd = mat(pal.body, {roughness: 0.9}), leg = mat(0x2a1c12, {roughness: 0.5});
     const x0 = 0.02, y0 = 0.01, Ls = 2.2, D = 0.92, A = 0.17, lab = "sofa 220 — green velvet, tufted back";
     [[x0 + 0.07, y0 + 0.07], [x0 + D - 0.07, y0 + 0.07], [x0 + 0.07, y0 + Ls - 0.07], [x0 + D - 0.07, y0 + Ls - 0.07]]
-      .forEach(([lx, ly]) => cyl(lx, ly, 0, 0.12, 0.022, leg, "sofa leg (dark wood)"));
+      .forEach(([lx, ly]) => cyl(lx, ly, 0, 0.144, 0.022, leg, "sofa leg (dark wood)"));
     box(x0, y0, D, Ls, 0.12, 0.40, v, lab);
     box(x0, y0, D, A, 0.12, 0.66, v, lab); box(x0, y0 + Ls - A, D, A, 0.12, 0.66, v, lab);       // track arms
     box(x0, y0 + A, 0.22, Ls - 2 * A, 0.40, 0.86, v, lab);                                    // back
@@ -1240,14 +1307,30 @@ function addFurniture() {
   }
   if (FURN_BED) {                        // double bed 160 × 200, headboard on the living-room wall (not the bathroom wall)
     const x0 = 3.85, yc = 1.55, W = 1.60, Lb = 2.0;           // 15 cm towards the north wall (owner)
-    const wood = S ? tmat(WOODKEY, Lb, 0.3) : mat(C.wood), fabric = mat(0xc9bdac, {roughness: 0.95});
+    const wood = S ? tmat(WOODKEY, Lb, 0.3) : mat(C.wood);
+    // owner 2026-12-11: bed + headboard upholstered in emerald velvet (textured, with sheen); headboard channel-tufted
+    const HB = W + 0.12, vel = S ? velvetMat(Lb, 0.3) : mat(0x175c46, {roughness: 0.9});
     box(x0 + 0.10, yc - W / 2 + 0.05, Lb - 0.1, W - 0.1, 0, 0.10, mat(0x2b2620), null);              // recessed plinth
-    box(x0 + 0.06, yc - W / 2 - 0.04, Lb + 0.06, W + 0.08, 0.10, 0.30, wood, "double bed 160×200");
-    box(x0, yc - W / 2 - 0.06, 0.07, W + 0.12, 0.10, 1.15, fabric, "upholstered headboard");
+    box(x0 + 0.06, yc - W / 2 - 0.04, Lb + 0.06, W + 0.08, 0.10, 0.30, vel, "double bed 160×200 — upholstered, emerald velvet");
+    const hv = S ? velvetMat(HB, 1.05) : vel, nC = 9, cw = HB / nC;
+    box(x0, yc - HB / 2, 0.045, HB, 0.10, 1.15, hv, "upholstered headboard — emerald velvet, channel-tufted");
+    const cv = S ? velvetMat(cw * 1.6, 1.03) : vel;
+    for (let i = 0; i < nC; i++) {                        // the padded channels
+      const ch = new THREE.Mesh(new THREE.CylinderGeometry(cw / 2 - 0.004, cw / 2 - 0.004, 1.03, 20, 1, false, 0, Math.PI), cv);
+      ch.scale.x = 0.5; ch.position.set(x0 + 0.045, 0.10 + 1.03 / 2, yc - HB / 2 + cw * (i + 0.5)); world.add(ch);
+      ch.userData.label = "upholstered headboard — emerald velvet, channel-tufted"; pickables.push(ch); }
+    const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, HB, 20), hv); roll.rotation.x = Math.PI / 2;
+    roll.position.set(x0 + 0.035, 1.14, yc); world.add(roll);
     box(x0 + 0.08, yc - W / 2, Lb, W, 0.30, 0.52, mat(0xf4f2ee, {roughness: 0.9}), "mattress");
     box(x0 + 0.62, yc - W / 2 - 0.02, Lb - 0.51, W + 0.04, 0.52, 0.58, mat(0xd8d1c4, {roughness: 0.95}), "duvet (linen)");
     box(x0 + 0.08 + Lb + 0.03 - 0.03, yc - W / 2 - 0.02, 0.03, W + 0.04, 0.30, 0.58, mat(0xd8d1c4, {roughness: 0.95}), "duvet (linen)");
     [-1, 1].forEach(sg => box(x0 + 0.12, yc + sg * (W / 4) - 0.34, 0.34, 0.68, 0.52, 0.66, mat(0xf7f5f0, {roughness: 0.9}), "pillow"));
+    // soft furnishings (owner 2026-12-11): two cushions leaning on the pillows + a rust knitted throw over the foot end
+    [[-0.40, 0, 0xbf8a2e, "cushion — ochre velvet"], [0.0, 0.07, 0xe3d8c2, "cushion — oat linen"], [0.40, 0, 0xbf8a2e, "cushion — ochre velvet"]].forEach(([dy, dx, c, l]) => {
+      const cu = box(x0 + 0.47 + dx, yc + dy - 0.19, 0.11, 0.38, 0.55, 0.93, mat(c, {roughness: 0.9}), l); cu.rotation.z = 0.30; });
+    const thr = mat(0xa4492b, {roughness: 1}), tx0 = x0 + 0.08 + Lb - 0.48;
+    box(tx0, yc - W / 2 - 0.03, 0.40, W + 0.06, 0.58, 0.60, thr, "throw — rust, chunky knit");
+    [-1, 1].forEach(sg => box(tx0, sg < 0 ? yc - W / 2 - 0.04 : yc + W / 2 + 0.02, 0.40, 0.02, 0.36, 0.60, thr, "throw — rust, chunky knit"));
     [yc - W / 2 - 0.06 - 0.46, yc + W / 2 + 0.06 + 0.01].forEach(ny => {                     // night stands 45 × 40
       box(x0, ny, 0.40, 0.45, 0.06, 0.55, wood, "night stand 45×40");
       box(x0 + 0.40, ny + 0.02, 0.006, 0.41, 0.30, 0.31, mat(0x1d1a17), null);                      // drawer line
@@ -1255,20 +1338,52 @@ function addFurniture() {
       cyl(x0 + 0.20, ny + 0.225, 0.68, 0.84, 0.09, mat(0xf3eadb, {roughness: 0.9}), "bedside lamp shade");
     });
   }
+  // owner 2026-12-11: curtains in the living room only (balcony glazing x 0.905–3.105) — linen, stacked either side, rail under the ceiling;
+  // the left stack starts past the sofa, the right one sits beyond the balcony door's hinge so the door still opens
+  { const H = 2.70, lin_ = new THREE.MeshStandardMaterial({ color: lin(0xe4dac9), roughness: 1, side: THREE.DoubleSide });
+    box(0.90, 0.07, 2.80, 0.03, H - 0.06, H - 0.035, 0x1c1d1f, "curtain rail (black)");
+    [[0.95, 1.42], [3.13, 3.64]].forEach(([a, b]) => {
+      const g = new THREE.PlaneGeometry(b - a, H - 0.08, 64, 1), pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.035 * Math.sin(2 * Math.PI * (pos.getX(i) + (b - a) / 2) / 0.11));
+      g.computeVertexNormals();
+      const c = new THREE.Mesh(g, lin_); c.position.set((a + b) / 2, 0.015 + (H - 0.08) / 2, 0.115); world.add(c);
+      c.userData.label = "curtain — natural linen, wave fold (living room)"; pickables.push(c); }); }
+  plant(3.38, 0.42, 1.55, 0.17, 0x3a3734, "plant — fiddle-leaf fig in a dark ceramic pot");
+  plant(6.18, 0.36, 1.05, 0.14, 0xb5704f, "plant — rubber plant in a terracotta pot");
   noBakeSince(n0);
+}
+// potted plant: pot + trunk + leaves on short stems (own random sequence, same plant every time)
+function plant(x, y, Hp, R, potCol, label) {
+  let sd = Math.round(x * 1000 + y * 77); const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; r(); r();
+  const PH = R * 2.1, pot = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 0.8, PH, 28), mat(potCol, {roughness: 0.55}));
+  pot.position.set(x, PH / 2, y); world.add(pot); pot.userData.label = label; pickables.push(pot);
+  cyl(x, y, PH - 0.02, PH - 0.01, R - 0.01, 0x3a2c22, null);                                         // soil
+  const stem = mat(0x5a4632, {roughness: 0.8}), leafM = new THREE.MeshStandardMaterial({ color: lin(0x2f5b2b), roughness: 0.55, side: THREE.DoubleSide });
+  cyl(x, y, PH, Hp * 0.92, 0.012, stem, null);
+  const lg = new THREE.SphereGeometry(1, 10, 6);
+  for (let i = 0; i < 42; i++) {
+    const z = PH + 0.12 + (Hp - PH - 0.12) * Math.pow(r(), 0.7), a = r() * Math.PI * 2, out = 0.06 + r() * 0.20 * (0.6 + (z - PH) / Hp);
+    const L = 0.08 + r() * 0.07, lf = new THREE.Mesh(lg, leafM);
+    lf.scale.set(L, 0.006, L * 0.62); lf.position.set(x + Math.cos(a) * out, z, y + Math.sin(a) * out);
+    lf.rotation.set(0, -a, 0); lf.rotateZ(0.35 + r() * 0.5); world.add(lf); lf.userData.label = label; pickables.push(lf); }
 }
 // Kitchen in the corner of the west wall (concrete, sockets) and the kitchen wall (y = 6.005, water + drain at x ≈ 1.25).
 // The kitchen wall runs x 0 – 2.095 (stub wall beyond it). Units 60 deep, worktop at 90, wall cabinets 35 deep.
 function addKitchen(WH) {
   if (KITCHEN === "none") return;
   const n0 = world.children.length;
-  const F = 0xf1efea, TOP = 0xb7b3aa, BLK = 0x1c1d1f, ST = 0xb8bbbf, PL = 0x8f8c86;
+  const BLK = 0x1c1d1f, ST = 0xb8bbbf, PL = 0x8f8c86;
+  // owner 2026-12-11: wood fronts as an option (the grain is scaled per part, see sizedMat); dark marble tops
+  const F = S && KFRONT !== "white" ? (() => { const m = tmat("wood_" + KFRONT, 0.6, 0.8); m.userData.tkey = "wood_" + KFRONT; return m; })() : 0xf1efea;
+  const dkT = (w, d) => S ? darkMarble(w, d) : 0x57524c, TOPLAB = KTOP === "dark" ? "worktop — dark marble, polished" : "worktop";
+  const TOPw = (w, d) => KTOP === "dark" ? dkT(w, d) : 0xb7b3aa, TOPi = (w, d) => KTOP === "light" ? 0xdcd7cf : dkT(w, d);
+  const PULL = mat(0x1c1d1f, {roughness: 0.35, metalness: 0.6});                   // slim black edge pulls
   const Dp = 0.60, TH = 0.90, Y0 = 6.005 - Dp, TALL = Math.min(WH, 2.70);
   const sBase = (a, b, l) => { box(a, Y0 + 0.05, b - a, Dp - 0.05, 0, 0.10, PL); box(a, Y0, b - a, Dp, 0.10, TH - 0.04, F, l); };
   const wBase = (a, b, l) => { box(0, a, Dp - 0.05, b - a, 0, 0.10, PL); box(0, a, Dp, b - a, 0.10, TH - 0.04, F, l); };
   const sTall = (a, b, l) => { box(a, Y0 + 0.05, b - a, Dp - 0.05, 0, 0.10, PL); box(a, Y0, b - a, Dp, 0.10, TALL, F, l); };
-  const sTop = (a, b) => box(a, Y0 - 0.02, b - a, Dp + 0.02, TH - 0.04, TH, TOP, "worktop");
-  const wTop = (a, b) => box(0, a, Dp + 0.02, b - a, TH - 0.04, TH, TOP, "worktop");
+  const sTop = (a, b) => box(a, Y0 - 0.02, b - a, Dp + 0.02, TH - 0.04, TH, TOPw(b - a, Dp + 0.02), TOPLAB);
+  const wTop = (a, b) => box(0, a, Dp + 0.02, b - a, TH - 0.04, TH, TOPw(Dp + 0.02, b - a), TOPLAB);
   const sUp = (a, b, z0, z1, l) => box(a, 6.005 - 0.35, b - a, 0.35, z0, Math.min(z1, WH), F, l || "wall cabinet");
   const wUp = (a, b, z0, z1, l) => box(0, a, 0.35, b - a, z0, Math.min(z1, WH), F, l || "wall cabinet");
   const sFr = (a, b, z0, z1, c, l) => box(a + 0.008, Y0 - 0.012, b - a - 0.016, 0.012, z0, z1, c, l);       // fronts facing the room
@@ -1285,7 +1400,7 @@ function addKitchen(WH) {
   // shared parts: carcasses, hinged leaves, lift-up flaps and drawers (every door / drawer / flap opens on click)
   const t = 0.018, IN = 0xe9e6df, LINER = 0xf6f6f4, GLASS = 0xdfe8ea;
   const piece = (g, x, y, w, d, z0, z1, col) => { const geo = new THREE.BoxGeometry(w, z1 - z0, d);
-    const m = new THREE.Mesh(geo, col && col.isMaterial ? col : mat(col)); m.position.set(x + w / 2, (z0 + z1) / 2, y + d / 2); g.add(m);
+    const m = new THREE.Mesh(geo, col && col.isMaterial ? sizedMat(col, Math.max(w, d), z1 - z0) : mat(col)); m.position.set(x + w / 2, (z0 + z1) / 2, y + d / 2); g.add(m);
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color: 0x6b6b66})); e.position.copy(m.position); g.add(e); return m; };
   const hollowS = (a, b, z0, z1, shelves = [], col = F, inner = IN) => {        // carcass open to the north (kitchen wall)
     box(a, 6.005 - t, b - a, t, z0, z1, inner); box(a, Y0, t, Dp - t, z0, z1, col); box(b - t, Y0, t, Dp - t, z0, z1, col);
@@ -1298,15 +1413,18 @@ function addKitchen(WH) {
   // hinged leaf: hinge at plan (hx, hy); closed/open = three.js rotation.y in degrees; front = side the handle is on (±1, local z)
   const leaf = (id, hx, hy, z0, z1, len, closed, open, col, label, front, bar = 0) => {
     const g = new THREE.Group(); g.position.set(hx, z0, hy); world.add(g);
-    const geo = new THREE.BoxGeometry(len, z1 - z0, 0.02), lm = new THREE.Mesh(geo, mat(col)); lm.position.set(len / 2, (z1 - z0) / 2, 0); g.add(lm);
+    const geo = new THREE.BoxGeometry(len, z1 - z0, 0.02), lm = new THREE.Mesh(geo, mat(sizedMat(col, len, z1 - z0))); lm.position.set(len / 2, (z1 - z0) / 2, 0); g.add(lm);
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color: 0x6b6b66})); e.position.copy(lm.position); g.add(e);
     if (bar) { const hb = new THREE.Mesh(new THREE.BoxGeometry(0.022, bar, 0.022), mat(ST)); hb.position.set(len - 0.05, (z1 - z0) / 2, front * 0.032); g.add(hb); }
+    else {        // owner 2026-12-11 (kitchen finish): slim black edge pull on the free edge — top edge on base units, bottom edge up high
+      const pl = Math.min(0.20, len * 0.45), pm = new THREE.Mesh(new THREE.BoxGeometry(pl, 0.012, 0.02), PULL);
+      pm.position.set(len - 0.03 - pl / 2, z0 < 1.2 ? z1 - z0 - 0.006 : 0.006, front * 0.02); g.add(pm); }
     makeClickable(g, id, label);
     registerMover(id, k => { g.rotation.y = (closed + (open - closed) * k) * Math.PI / 180; }); };
   // lift-up flap for high cabinets on the kitchen wall: hinged along the top edge, opens upwards towards the room
   const flap = (id, a, b, z0, z1, label) => {
     const g = new THREE.Group(); g.position.set(a, z1, Y0 - 0.011); world.add(g);
-    const h = z1 - z0, geo = new THREE.BoxGeometry(b - a, h, 0.02), m = new THREE.Mesh(geo, mat(F)); m.position.set((b - a) / 2, -h / 2, 0); g.add(m);
+    const h = z1 - z0, geo = new THREE.BoxGeometry(b - a, h, 0.02), m = new THREE.Mesh(geo, mat(sizedMat(F, b - a, h))); m.position.set((b - a) / 2, -h / 2, 0); g.add(m);
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color: 0x6b6b66})); e.position.copy(m.position); g.add(e);
     makeClickable(g, id, label);
     registerMover(id, k => { g.rotation.x = k * 80 * Math.PI / 180; }); };
@@ -1320,6 +1438,8 @@ function addKitchen(WH) {
       piece(g, a + 0.03, Y0 + 0.02, 0.012, Dp - 0.08, z0 + 0.03, z1 - 0.05, inner); piece(g, b - 0.042, Y0 + 0.02, 0.012, Dp - 0.08, z0 + 0.03, z1 - 0.05, inner);
       piece(g, a + 0.03, Y0 + 0.02, b - a - 0.06, Dp - 0.08, z0 + 0.02, z0 + 0.032, inner); piece(g, a + 0.03, Y0 + Dp - 0.072, b - a - 0.06, 0.012, z0 + 0.03, z1 - 0.05, inner); }
     if (front && col === ST) { if (dir === "S") piece(g, a + 0.1, Y0 - 0.05, b - a - 0.2, 0.022, z1 - 0.07, z1 - 0.048, ST); }
+    else if (front) { const pl = Math.min(0.24, (b - a) * 0.5), mid = (a + b) / 2;      // black edge pull, centred on the top edge
+      if (dir === "W") piece(g, Dp, mid - pl / 2, 0.018, pl, z1 - 0.014, z1 - 0.002, PULL); else piece(g, mid - pl / 2, Y0 - 0.038, pl, 0.018, z1 - 0.014, z1 - 0.002, PULL); }
     makeClickable(g, id, label);
     registerMover(id, k => { if (dir === "W") g.position.x = 0.42 * k; else g.position.z = -0.45 * k; }); };
   const plinthS = (a, b) => box(a, Y0 + 0.05, b - a, Dp - 0.05, 0, 0.10, PL);
@@ -1348,7 +1468,7 @@ function addKitchen(WH) {
     // (40-deep cabinets under the top were tried and removed again 2026-12-07 — open underneath)
     const BY0 = BY1 - BD, BX1 = 2.225, BDc = Math.round(BD * 100);
     if (BARSTYLE === "fluted") {                   // thin light top on a fluted walnut end panel (ref. photo)
-      box(0, BY0, BX1, BD, TH - 0.03, TH, 0xdcd7cf, "bar top 2.23 × 0." + BDc + " m (light stone-look, 3 cm) — ends in line with the corridor wall");
+      box(0, BY0, BX1, BD, TH - 0.03, TH, TOPi(BX1, BD), "bar top 2.23 × 0." + BDc + " m (" + (KTOP === "light" ? "light stone-look" : "dark marble") + ", 3 cm) — ends in line with the corridor wall");
       box(BX1 - 0.10, BY0 + 0.04, 0.10, BD - 0.08, 0, TH - 0.03, S ? tmat(fluteKey("wood_walnut"), BD, TH) : C.wood, "bar support — fluted walnut");
       [1.05, 1.55].forEach(sx => stool(sx, BY0 - 0.12, "fluted"));
       [1.05, 1.55].forEach(sx => stool(sx, BY1 + 0.10, "fluted", 1));
@@ -1381,7 +1501,7 @@ function addKitchen(WH) {
     const lab = "island " + IL.toFixed(2) + " × " + ID.toFixed(2) + " m (by the stub wall)";
     const kind = BARSTYLE, ZT = kind === "shelves" ? 1.02 : TH;
     if (kind === "fluted") {
-      box(XW, IY0, ID, IL, ZT - 0.03, ZT, 0xdcd7cf, lab + " — light stone-look top, 3 cm");
+      box(XW, IY0, ID, IL, ZT - 0.03, ZT, TOPi(ID, IL), lab + (KTOP === "light" ? " — light stone-look top, 3 cm" : " — dark marble top, 3 cm"));
       const fl = S ? tmat(fluteKey("wood_walnut"), 0.4, ZT) : C.wood;
       // owner 2026-12-08: 4 legs instead of 2 end panels — each panel split in three, the middle dropped, the outer thirds out to the corners
       const LW = (ID - 2 * OV) / 3;
@@ -1520,7 +1640,8 @@ function addKitchen(WH) {
     lamp.position.set((fx0 + fx1) / 2, 1.84, Y0 + 0.30); world.add(lamp);
     leaf("kb:fridge", fx1 - 0.002, Y0 - 0.011, 0.03, FH - 0.01, fx1 - fx0 - 0.004, Rf, -270, ST, "fridge-freezer 60×190, stainless (freestanding look, not behind a cabinet door)", 1, 0.9);
     hollowS(fx0, fx1, FH + 0.02, TALL, []);
-    flap("kb:fridgeTop", fx0 + 0.002, fx1 - 0.002, FH + 0.04, TALL - 0.01, "cabinet above the fridge (lift-up flap)");
+    // owner 2026-12-11: the cabinet above the fridge opens like a normal door, to the side (hinged on the stub-wall side like the fridge)
+    leaf("kb:fridgeTop", fx1 - 0.002, Y0 - 0.011, FH + 0.04, TALL - 0.01, fx1 - fx0 - 0.004, Rf, -265, F, "cabinet above the fridge (side-hinged door)", 1);
     // --- west wall: (corner cabinet 30 cm) | oven under the hob 60 | dishwasher 45 | drawers 45  → y 5.105 → 3.605
     //     (comment #19 moved the DW round the corner; owner 2026-12-06: oven ↔ DW swap, then pull-out 15 dropped and
     //      everything moved 30 cm along to make room for the corner cabinet's folding door)
@@ -1530,7 +1651,8 @@ function addKitchen(WH) {
       hollowW(a, a + w, 0.10, TH - 0.04, []);
       [0.30, 0.58].forEach(z => box(0.06, a + 0.03, Dp - 0.12, w - 0.06, z, z + 0.012, 0xc9ccd0, "dishwasher rack"));
       const g = new THREE.Group(); g.position.set(Dp - 0.01, 0.10, a + 0.002); world.add(g);
-      const h = TH - 0.16, geo = new THREE.BoxGeometry(0.02, h, w - 0.004), m = new THREE.Mesh(geo, mat(F)); m.position.set(0, h / 2, (w - 0.004) / 2); g.add(m);
+      const h = TH - 0.16, geo = new THREE.BoxGeometry(0.02, h, w - 0.004), m = new THREE.Mesh(geo, mat(sizedMat(F, w, h))); m.position.set(0, h / 2, (w - 0.004) / 2); g.add(m);
+      const pm = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.012, 0.20), PULL); pm.position.set(0.019, h - 0.006, (w - 0.004) / 2); g.add(pm);
       const e = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({color: 0x6b6b66})); e.position.copy(m.position); g.add(e);
       makeClickable(g, "kb:dw", "dishwasher " + Math.round(w * 100) + " (integrated) — door drops down");
       registerMover("kb:dw", k => { g.rotation.z = -k * 85 * Math.PI / 180; }); };
@@ -1582,6 +1704,12 @@ function addKitchen(WH) {
       }
     }
     upper("kb:u3b", DA, DB, UZ0, TALL);
+    // owner 2026-12-11 (kitchen finish): warm LED strip under the wall cabinets, along both runs
+    { const led = new THREE.MeshBasicMaterial({color: lin(0xffe2b8)});
+      box(0.03, 6.005 - 0.33, 1.44, 0.012, MZ0 - 0.007, MZ0 - 0.005, led, "LED strip under the wall cabinets (2700 K)", {noEdges: true});
+      box(0.325, DA + 0.03, 0.012, UY1 - DA - 0.06, UZ0 - 0.007, UZ0 - 0.005, led, "LED strip under the wall cabinets (2700 K)", {noEdges: true});
+      if (!BAKE_ON || CUT_ON) [[0.75, 5.55, MZ0], [0.45, (DA + UY1) / 2, UZ0], [0.45, DA + 0.4, UZ0]].forEach(([x, y, z]) => {
+        const L = new THREE.PointLight(lin(0xffc890), 0.25, 1.6, 2); L.position.set(x, z - 0.05, y); world.add(L); }); }
     if (KD) island();
     else bar(3.605 + WO, "kb", KC ? 0.60 : 0.70);         // C: bar top 10 cm narrower (60)
   } else if (KITCHEN === "B") {          // (was "Kitchen C" until 2026-12-06) whole kitchen wall tall (pantry, oven/microwave tower, French-door fridge); sink, DW + hob on the west wall
@@ -1771,6 +1899,7 @@ function build() {
   items.forEach(it => addItem(it, WH));
   addFurniture(); addKitchen(WH); livingLights(H, WH);
   document.getElementById("barstyle").disabled = KITCHEN === "none";
+  ["kfront", "ktop"].forEach(id => { document.getElementById(id).disabled = KITCHEN === "none"; });
   applyBake();
   world.traverse(o => { if (o.userData.ghost) o.visible = false; });   // parts replaced by another option (kept for the bake order)
   if (CUT) world.traverse(o => { if (o.isMesh && !o.userData.baked && o.material && !o.material.isMeshBasicMaterial) o.material.side = THREE.DoubleSide; });  // cut objects look solid, not hollow
@@ -2139,7 +2268,7 @@ document.getElementById("lighting").onchange = e => {
   BIGKEY = "bigtile_" + bs.value;
   bs.onchange = () => { BIGKEY = "bigtile_" + bs.value; try { localStorage.setItem("flat60-bigtile", bs.value); } catch (e) {} build(); }; }
 
-[["fixtures", v => FIXTURES = v], ["mirror", v => MIRROR = v], ["woodflute", v => WOODFLUTE = v], ["barstyle", v => BARSTYLE = v], ["basinstyle", v => BASINSTYLE = v]].forEach(([id, set]) => {
+[["fixtures", v => FIXTURES = v], ["mirror", v => MIRROR = v], ["woodflute", v => WOODFLUTE = v], ["barstyle", v => BARSTYLE = v], ["basinstyle", v => BASINSTYLE = v], ["kfront", v => KFRONT = v], ["ktop", v => KTOP = v]].forEach(([id, set]) => {
   const el = document.getElementById(id);
   try { const v = localStorage.getItem("flat60-" + id); if (v && [...el.options].some(o => o.value === v)) el.value = v; } catch (e) {}
   set(el.value);
