@@ -86,7 +86,7 @@
     <select autocomplete="off" id="barstyle" title="Bar style">
       <option value="fluted">Bar / table: fluted walnut legs, same top as the worktops</option>
       <option value="xlegs">Table: oak top on crossed black legs (ref.)</option>
-      <option value="round">Table: round Ø100, walnut sunburst top, black tulip base (ref.)</option>
+      <option value="round" selected>Table: round Ø100, white-oak sunburst top, black tulip base (default)</option>
       <option value="block">Bar: solid oak block with slats</option>
       <option value="shelves">Bar: bar-height table with open shelves</option>
       <option value="none">Bar: none (no bar table)</option>
@@ -153,6 +153,7 @@ try { if (localStorage.getItem("flat60-ver") !== DEFAULTS_VER) { forgetChoices()
 // owner 2026-12-11: Kitchen D is the default — a saved kitchen choice is forgotten once so everyone opens on D
 try { if (localStorage.getItem("flat60-kdefD") !== "1") { localStorage.removeItem("flat60-kitchen"); localStorage.setItem("flat60-kdefD", "1"); localStorage.setItem("flat60-kren", "1"); } } catch (e) {}
 try { if (localStorage.getItem("flat60-kdef") !== "B-fluted") { ["flat60-kitchen", "flat60-barstyle"].forEach(k => localStorage.removeItem(k)); localStorage.setItem("flat60-kdef", "B-fluted"); } } catch (e) {}
+try { if (localStorage.getItem("flat60-tdefR") !== "1") { localStorage.removeItem("flat60-barstyle"); localStorage.setItem("flat60-tdefR", "1"); } } catch (e) {}   // owner 2026-12-11: round table is the default (saved choice reset once)
 // owner 2026-12-06 (later): kitchens renamed B → A and C → B (a new C was added) — carry a saved choice over once
 try { if (!localStorage.getItem("flat60-kren")) { const k = localStorage.getItem("flat60-kitchen"); if (k === "B" || k === "C") localStorage.setItem("flat60-kitchen", k === "B" ? "A" : "B"); localStorage.setItem("flat60-kren", "1"); } } catch (e) {}
 const renderer = new THREE.WebGLRenderer({antialias:true});
@@ -940,17 +941,18 @@ function darkConcrete(w, h) {
   const t = DKC_T.clone(); t.needsUpdate = true; t.repeat.set(w / 1.2, h / 1.2);
   return new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, metalness: 0 });
 }
-// walnut sunburst veneer (round table, ref. picture): 8 book-matched wedges, grain running across each wedge
-let SUN_T = null;
+// sunburst veneer (round table, ref. picture): 8 book-matched wedges, grain running across each wedge
+// owner 2026-12-11 (later): in white oak — pale, slightly warm, grey-brown grain
+let SUN_T = null, QUILT_T = null;
 function sunburstTex() {
   if (!SUN_T) { let sd = 3301; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
     SUN_T = canvasTex(1024, 1024, (g, W, H) => {
-      const c = W / 2, N = 8; g.fillStyle = "#5b3a26"; g.fillRect(0, 0, W, H);
+      const c = W / 2, N = 8; g.fillStyle = "#cbb593"; g.fillRect(0, 0, W, H);
       for (let k = 0; k < N; k++) { const a0 = k * 2 * Math.PI / N, a1 = a0 + 2 * Math.PI / N;
         g.save(); g.beginPath(); g.moveTo(c, c); g.arc(c, c, W, a0, a1); g.closePath(); g.clip();
         g.translate(c, c); g.rotate((a0 + a1) / 2 + (k % 2 ? 0.42 : -0.42));
-        g.fillStyle = k % 2 ? "#61402b" : "#56382a"; g.fillRect(-W, -W, 2 * W, 2 * W);
-        for (let i = -W; i < W; i += 2 + r() * 5) { g.strokeStyle = r() > 0.5 ? `rgba(40,24,14,${(0.15 + r() * 0.35).toFixed(2)})` : `rgba(140,100,70,${(0.08 + r() * 0.18).toFixed(2)})`;
+        g.fillStyle = k % 2 ? "#d0bb99" : "#c3ac89"; g.fillRect(-W, -W, 2 * W, 2 * W);
+        for (let i = -W; i < W; i += 2 + r() * 5) { g.strokeStyle = r() > 0.5 ? `rgba(128,104,76,${(0.12 + r() * 0.30).toFixed(2)})` : `rgba(238,226,204,${(0.10 + r() * 0.20).toFixed(2)})`;
           g.lineWidth = 0.6 + r() * 1.6; g.beginPath(); g.moveTo(-W, i);
           for (let x = -W; x <= W; x += 40) g.lineTo(x, i + Math.sin(x * 0.01 + i * 0.05) * 3); g.stroke(); }
         g.restore(); }
@@ -1175,7 +1177,7 @@ function applyBake() {
 }
 let BAKE_ENV = 0.55;
 let BAKE_INTENSITY = 1.25 / Math.PI;         // set from lightmap.json (three.js multiplies lightmaps by π)
-const BAKE_VER = "2026-12-11a";                 // bump after each re-bake so browsers fetch the new files
+const BAKE_VER = "2026-12-11b";                 // bump after each re-bake so browsers fetch the new files
 
 /* ---- export for Blender: open plan3d.html?export-bake locally with `python3 bake/receive_export.py` running ----
    Exports every bake candidate in world coordinates as b0..bN (same order applyBake uses), plain colours only
@@ -1542,27 +1544,43 @@ function addKitchen(WH) {
       [1.05, 1.50].forEach(sx => stool(sx, BY1 + 0.10, "shelves", 1));
     }
   };
-  // armchair (owner 2026-12-11, ref. photo): walnut A-frame sides (front leg + raked back leg meet under the armrest), brown woven
-  // fabric seat and a curved fabric back shell; built at the origin, back towards +y; SZ = seat height (counter version gets a footrest)
+  // armchair (owner 2026-12-11, later ref. photo): emerald velvet tub chair — one curved shell for back + arms (back high, sloping
+  // down into the arms), diamond-quilted inside, plain velvet outside, loose seat cushion, four splayed tapered black steel legs;
+  // built at the origin, back towards +y; SZ = seat height (on the counter-height tables it simply sits higher)
   const armchair = (SZ) => {
-    const wal = S ? tmat("wood_walnut", 0.1, 0.8) : mat(C.wood), fab = mat(0x40352f, {roughness: 1}), lab = "chair — walnut A-frame, brown woven fabric";
-    const rod = (ax, ay, az, bx, by, bz, w = 0.032) => { const a = new THREE.Vector3(ax, az, ay), b = new THREE.Vector3(bx, bz, by), d = b.clone().sub(a);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, d.length(), 0.036), wal); m.position.copy(a.clone().add(b).multiplyScalar(0.5));
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); world.add(m); m.userData.label = lab; pickables.push(m); };
-    const AZ = SZ + 0.20;
-    [-0.235, 0.235].forEach(x => {
-      rod(x, -0.215, 0, x, -0.195, AZ);                                   // front leg
-      rod(x, 0.255, 0, x, 0.015, AZ);                                     // raked back leg, meets the armrest
-      rod(x, -0.215, AZ + 0.01, x, 0.20, AZ + 0.02, 0.036);               // armrest running into the back
-      if (SZ > 0.55) rod(x, -0.21, 0.28, x, 0.17, 0.28, 0.022); });       // footrest sides (counter version)
-    if (SZ > 0.55) rod(-0.235, -0.21, 0.28, 0.235, -0.21, 0.28, 0.024);
-    box(-0.22, -0.20, 0.44, 0.40, SZ - 0.09, SZ - 0.055, wal, lab);       // seat frame
-    box(-0.235, -0.215, 0.47, 0.44, SZ - 0.055, SZ, fab, "chair seat — brown woven fabric");
-    const R = 0.30, cyc = 0.215 - R, z0 = SZ + 0.13, z1 = SZ + 0.42;
-    [R, R - 0.035].forEach(r => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, z1 - z0, 28, 1, true, -0.85, 1.7), new THREE.MeshStandardMaterial({ color: lin(0x40352f), roughness: 1, side: THREE.DoubleSide }));
-      m.position.set(0, (z0 + z1) / 2, cyc); world.add(m); m.userData.label = "chair back — curved shell, brown woven fabric"; pickables.push(m); });
-    const cap = new THREE.Mesh(new THREE.RingGeometry(R - 0.035, R, 28, 1, -Math.PI / 2 - 0.85, 1.7), fab); cap.rotation.x = -Math.PI / 2;
-    cap.position.set(0, z1, cyc); world.add(cap);
+    const lab = "chair — emerald velvet, diamond-quilted tub back, black steel legs";
+    const vel = S ? velvetMat(1, 1) : mat(0x175c46, {roughness: 0.9}), velB = S ? velvetMat(0.5, 0.5) : vel;
+    let quilt = vel;
+    if (S) { if (!QUILT_T) { const src = VEL_T.image; QUILT_T = canvasTex(240, 240, (g, W, H) => {   // velvet + 6 × 6 diamonds, stitched lines
+        g.drawImage(src, 0, 0, W, H); g.lineWidth = 1.6; g.strokeStyle = "rgba(4,30,21,0.5)";
+        for (let k = -6; k <= 12; k++) { g.beginPath(); g.moveTo(k * 40, 0); g.lineTo(k * 40 + H, H); g.stroke(); g.beginPath(); g.moveTo(k * 40, 0); g.lineTo(k * 40 - H, H); g.stroke(); }
+        g.lineWidth = 1; g.strokeStyle = "rgba(90,170,135,0.22)";
+        for (let k = -6; k <= 12; k++) { g.beginPath(); g.moveTo(k * 40 + 2, 0); g.lineTo(k * 40 + 2 + H, H); g.stroke(); } }); }
+      const t = QUILT_T.clone(); t.needsUpdate = true; t.repeat.set(1 / 0.42, 1 / 0.42);
+      quilt = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.9 }); quilt.sheen = lin(0x6fd6a6); }
+    // shell: arc round the seat, outer / top / inner faces as strips (UVs in metres)
+    const Ro = 0.285, Ri = 0.245, cyc = -0.015, T = 2.2, N = 48, zb = SZ - 0.10;
+    const zt = th => SZ + 0.19 + 0.21 * (0.5 + 0.5 * Math.cos(Math.min(Math.PI, Math.abs(th) * 1.6)));
+    const P = [], UV = [], I = [], strip = (f) => { const b = P.length / 3;
+      for (let i = 0; i <= N; i++) { const th = -T + 2 * T * i / N; f(th, i).forEach(([x, z, y, u, v]) => { P.push(x, z, y); UV.push(u, v); }); }
+      for (let i = 0; i < N; i++) { const a = b + 2 * i; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } return b; };
+    const pt = (r, th) => [r * Math.sin(th), cyc + r * Math.cos(th)];
+    strip(th => { const [x, y] = pt(Ro, th); return [[x, zb, y, th * Ro, 0], [x, zt(th), y, th * Ro, zt(th) - zb]]; });                           // outer
+    strip(th => { const [x, y] = pt(Ro, th), [x2, y2] = pt(Ri, th); return [[x, zt(th), y, th * Ro, 0], [x2, zt(th), y2, th * Ro, 0.04]]; });     // top
+    const nOT = I.length;
+    strip(th => { const [x, y] = pt(Ri, th); return [[x, zt(th), y, th * Ri, zt(th) - zb], [x, SZ - 0.02, y, th * Ri, 0]]; });                     // inner (quilted)
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(UV, 2));
+    geo.setIndex(I); geo.addGroup(0, nOT, 0); geo.addGroup(nOT, I.length - nOT, 1); geo.computeVertexNormals();
+    const side = m => { const c = m.clone(); c.side = THREE.DoubleSide; if (m.map) { c.map = m.map; } return c; };
+    const shell = new THREE.Mesh(geo, [side(vel), side(quilt)]); world.add(shell); shell.userData.label = lab; pickables.push(shell);
+    box(-0.225, -0.20, 0.45, 0.42, zb, SZ - 0.05, velB, lab, {noEdges: true});                  // seat base (inside the arms)
+    box(-0.215, -0.21, 0.43, 0.40, SZ - 0.05, SZ + 0.015, velB, "chair seat cushion — emerald velvet", {noEdges: true});
+    const legM = mat(0x18181a, {roughness: 0.4, metalness: 0.5});
+    [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([sx, sy]) => {                                  // splayed, tapered steel legs
+      const a = new THREE.Vector3(sx * 0.17, zb, sy * 0.14), b = new THREE.Vector3(sx * 0.245, 0, sy * 0.225 + (sy > 0 ? 0.03 : 0)), d = b.clone().sub(a);
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.008, d.length(), 14), legM);
+      m.position.copy(a.clone().add(b).multiplyScalar(0.5)); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize());
+      world.add(m); m.userData.label = "chair leg — black steel, tapered"; pickables.push(m); });
   };
   // Kitchen D island (owner, 2026-12-08): the bar table as a free-standing island, turned to run along the room (plan y),
   // its east face in line with the stub wall by the fridge (x 2.225); 1.80 × 0.65, ≈ 1 m clear of the kitchen-wall fronts and
@@ -1595,10 +1613,10 @@ function addKitchen(WH) {
       box(cx - 0.16, cy - 0.20, 0.32, 0.40, ZT - 0.05, ZT - 0.03, 0x232426, null);             // mounting plate
     } else if (kind === "round") {                 // owner 2026-12-11 (ref. picture): round Ø100, same centre, walnut sunburst top, black tulip base
       const cx = XW + ID / 2, cy = IY0 + IL / 2, R = 0.50, blk = mat(0x1b1b1c, {roughness: 0.45});
-      const edge = S ? tmat("wood_walnut", 3.1, 0.03) : mat(C.wood), topT = sunburstTex();
+      const edge = S ? tmat("wood_whiteoak", 3.1, 0.03) : mat(0xcbb593), topT = sunburstTex();
       const topM = new THREE.MeshStandardMaterial({ map: topT, roughness: 0.45 });
       const tp = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.03, 72), [edge, topM, edge]);
-      tp.position.set(cx, ZT - 0.015, cy); world.add(tp); tp.userData.label = "round table Ø100 — walnut sunburst veneer top"; pickables.push(tp);
+      tp.position.set(cx, ZT - 0.015, cy); world.add(tp); tp.userData.label = "round table Ø100 — white-oak sunburst veneer top"; pickables.push(tp);
       const prof = [[0, 0], [0.24, 0], [0.25, 0.008], [0.23, 0.022], [0.09, 0.045], [0.055, 0.12], [0.045, 0.40], [0.055, 0.70], [0.10, ZT - 0.05], [0.13, ZT - 0.03], [0, ZT - 0.03]]
         .map(([r_, z]) => new THREE.Vector2(r_, z));
       const base = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), blk); base.position.set(cx, 0, cy); world.add(base);
