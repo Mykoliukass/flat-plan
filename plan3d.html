@@ -1310,9 +1310,9 @@ function livingLights(H, WH) {
 function noBakeSince(n0) { world.children.slice(n0).forEach(o => o.traverse(m => { m.userData.noBake = true; })); }
 function addFurniture() {
   const n0 = world.children.length;
-  if (FURN_SOFA) coffeeTable(1.82, 1.11);                           // centred in front of the sofa (sofa front at x 0.94)
+  if (FURN_SOFA) coffeeTable(1.82, 1.21);                           // centred in front of the sofa (sofa front at x 0.94)
   if (FURN_SOFA && SOFA_STATE === "ok") {
-    const g = SOFA_GLB.clone(); g.position.set(0.02, 0, 0.01); world.add(g);   // straight into the corner (owner)
+    const g = SOFA_GLB.clone(); g.position.set(0.02, 0, 0.11); world.add(g);   // back on the west wall, 10 cm off the north wall (owner 2026-12-11, room for the curtain)
     const pal = SOFAPAL[SOFACOL] || SOFAPAL.petrol, nmz = { petrol: "petrol blue", olive: "olive green", green: "emerald green" }[SOFACOL] || "";
     const role = { fabric_body: ["body", "sb", "sofa 220 — " + nmz + " velvet, tufted back"],
                    fabric_cushion_a: ["a", "sa", "cushions (pair) — velvet"], fabric_cushion_b: ["b", "sbb", "cushion (middle) — velvet"] };
@@ -1329,7 +1329,7 @@ function addFurniture() {
     if (!SOFA_STATE) loadSofa();
     const pal = SOFAPAL[SOFACOL] || SOFAPAL.petrol;
     const v = mat(pal.body, {roughness: 0.92}), vd = mat(pal.body, {roughness: 0.9}), leg = mat(0x2a1c12, {roughness: 0.5});
-    const x0 = 0.02, y0 = 0.01, Ls = 2.2, D = 0.92, A = 0.17, lab = "sofa 220 — green velvet, tufted back";
+    const x0 = 0.02, y0 = 0.11, Ls = 2.2, D = 0.92, A = 0.17, lab = "sofa 220 — green velvet, tufted back";
     [[x0 + 0.07, y0 + 0.07], [x0 + D - 0.07, y0 + 0.07], [x0 + 0.07, y0 + Ls - 0.07], [x0 + D - 0.07, y0 + Ls - 0.07]]
       .forEach(([lx, ly]) => cyl(lx, ly, 0, 0.144, 0.022, leg, "sofa leg (dark wood)"));
     box(x0, y0, D, Ls, 0.12, 0.40, v, lab);
@@ -1379,14 +1379,16 @@ function addFurniture() {
     });
   }
   // owner 2026-12-11: curtains in the living room only (balcony glazing x 0.905–3.105) — linen, stacked either side, rail under the ceiling;
-  // the left stack starts past the sofa, the right one sits beyond the balcony door's hinge so the door still opens
-  { const H = 2.70, lin_ = new THREE.MeshStandardMaterial({ color: lin(0xe4dac9), roughness: 1, side: THREE.DoubleSide });
-    box(0.90, 0.07, 2.80, 0.03, H - 0.06, H - 0.035, 0x1c1d1f, "curtain rail (black)");
-    [[0.95, 1.42], [3.13, 3.64]].forEach(([a, b]) => {
-      const g = new THREE.PlaneGeometry(b - a, H - 0.08, 64, 1), pos = g.attributes.position;
-      for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.035 * Math.sin(2 * Math.PI * (pos.getX(i) + (b - a) / 2) / 0.11));
+  // the right stack sits beyond the balcony door's hinge so the door still opens
+  // owner 2026-12-11 (later): sofa 10 cm off the north wall → the left curtain runs all the way to the west wall, behind the sofa end;
+  // colour ~10 % darker, a natural-linen ("lino audinys") creamy brown-grey
+  { const H = 2.70, lin_ = new THREE.MeshStandardMaterial({ color: lin(0xcdc2b1), roughness: 1, side: THREE.DoubleSide });
+    box(0.01, 0.045, 3.69, 0.03, H - 0.06, H - 0.035, 0x1c1d1f, "curtain rail (black)");
+    [[0.02, 1.42], [3.13, 3.64]].forEach(([a, b]) => {
+      const g = new THREE.PlaneGeometry(b - a, H - 0.08, Math.round((b - a) * 120), 1), pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.024 * Math.sin(2 * Math.PI * (pos.getX(i) + (b - a) / 2) / 0.11));
       g.computeVertexNormals();
-      const c = new THREE.Mesh(g, lin_); c.position.set((a + b) / 2, 0.015 + (H - 0.08) / 2, 0.115); world.add(c);
+      const c = new THREE.Mesh(g, lin_); c.position.set((a + b) / 2, 0.015 + (H - 0.08) / 2, 0.083); world.add(c);
       c.userData.label = "curtain — natural linen, wave fold (living room)"; pickables.push(c); }); }
   plant(3.38, 0.42, 1.55, 0.17, 0x3a3734, "plant — fiddle-leaf fig in a dark ceramic pot");
   plant(6.18, 0.36, 1.05, 0.14, 0xb5704f, "plant — rubber plant in a terracotta pot");
@@ -1540,6 +1542,28 @@ function addKitchen(WH) {
       [1.05, 1.50].forEach(sx => stool(sx, BY1 + 0.10, "shelves", 1));
     }
   };
+  // armchair (owner 2026-12-11, ref. photo): walnut A-frame sides (front leg + raked back leg meet under the armrest), brown woven
+  // fabric seat and a curved fabric back shell; built at the origin, back towards +y; SZ = seat height (counter version gets a footrest)
+  const armchair = (SZ) => {
+    const wal = S ? tmat("wood_walnut", 0.1, 0.8) : mat(C.wood), fab = mat(0x40352f, {roughness: 1}), lab = "chair — walnut A-frame, brown woven fabric";
+    const rod = (ax, ay, az, bx, by, bz, w = 0.032) => { const a = new THREE.Vector3(ax, az, ay), b = new THREE.Vector3(bx, bz, by), d = b.clone().sub(a);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, d.length(), 0.036), wal); m.position.copy(a.clone().add(b).multiplyScalar(0.5));
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); world.add(m); m.userData.label = lab; pickables.push(m); };
+    const AZ = SZ + 0.20;
+    [-0.235, 0.235].forEach(x => {
+      rod(x, -0.215, 0, x, -0.195, AZ);                                   // front leg
+      rod(x, 0.255, 0, x, 0.015, AZ);                                     // raked back leg, meets the armrest
+      rod(x, -0.215, AZ + 0.01, x, 0.20, AZ + 0.02, 0.036);               // armrest running into the back
+      if (SZ > 0.55) rod(x, -0.21, 0.28, x, 0.17, 0.28, 0.022); });       // footrest sides (counter version)
+    if (SZ > 0.55) rod(-0.235, -0.21, 0.28, 0.235, -0.21, 0.28, 0.024);
+    box(-0.22, -0.20, 0.44, 0.40, SZ - 0.09, SZ - 0.055, wal, lab);       // seat frame
+    box(-0.235, -0.215, 0.47, 0.44, SZ - 0.055, SZ, fab, "chair seat — brown woven fabric");
+    const R = 0.30, cyc = 0.215 - R, z0 = SZ + 0.13, z1 = SZ + 0.42;
+    [R, R - 0.035].forEach(r => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, z1 - z0, 28, 1, true, -0.85, 1.7), new THREE.MeshStandardMaterial({ color: lin(0x40352f), roughness: 1, side: THREE.DoubleSide }));
+      m.position.set(0, (z0 + z1) / 2, cyc); world.add(m); m.userData.label = "chair back — curved shell, brown woven fabric"; pickables.push(m); });
+    const cap = new THREE.Mesh(new THREE.RingGeometry(R - 0.035, R, 28, 1, -Math.PI / 2 - 0.85, 1.7), fab); cap.rotation.x = -Math.PI / 2;
+    cap.position.set(0, z1, cyc); world.add(cap);
+  };
   // Kitchen D island (owner, 2026-12-08): the bar table as a free-standing island, turned to run along the room (plan y),
   // its east face in line with the stub wall by the fridge (x 2.225); 1.80 × 0.65, ≈ 1 m clear of the kitchen-wall fronts and
   // of the side run; the 4 stools stay together on the living-room side, facing the kitchen. Same "Bar" menu styles.
@@ -1551,7 +1575,8 @@ function addKitchen(WH) {
     // living-room end on the line of the end of the side cabinet run (y 3.255)
     const XE = 2.225, ID = 0.70, XW = XE - ID, IL = 1.20, IY0 = 3.255, IY1 = IY0 + IL, OV = 0.20;   // OV: knee overhang, each side
     const lab = "island " + IL.toFixed(2) + " × " + ID.toFixed(2) + " m (by the stub wall)";
-    const kind = BARSTYLE, ZT = kind === "shelves" ? 1.02 : TH;
+    // owner 2026-12-11: the crossed-leg and round tables are dining tables (75 cm), the others stay counter / bar height
+    const kind = BARSTYLE, ZT = kind === "shelves" ? 1.02 : kind === "xlegs" || kind === "round" ? 0.75 : TH;
     if (kind === "fluted") {
       box(XW, IY0, ID, IL, ZT - 0.03, ZT, TOPi(ID, IL), lab + (KTOP === "light" ? " — light stone-look top, 3 cm" : " — " + DKNAME + " top, 3 cm"));
       const fl = S ? tmat(fluteKey("wood_walnut"), 0.4, ZT) : C.wood;
@@ -1588,16 +1613,18 @@ function addKitchen(WH) {
       [0.04, 0.28, 0.52, 0.76].forEach(z => box(XW, IY0 + 0.02, ID, 0.28, z, z + 0.02, oak, "open shelf (living-room end)"));
       box(XW, IY1 - 0.04, ID, 0.04, 0, ZT - 0.03, oak, "island end panel (kitchen end)");
     }
-    if (kind === "round") {                       // 4 stools round the table, each facing the centre
+    // owner 2026-12-11: walnut A-frame armchairs (ref. photo) round every table style; counter-height version on the high tables
+    const SZ = ZT < 0.8 ? 0.46 : ZT - 0.27;
+    if (kind === "round") {                       // 4 chairs round the table, each facing the centre
       const cx = XW + ID / 2, cy = IY0 + IL / 2;
       [45, 135, 225, 315].forEach(deg => { const f = deg * Math.PI / 180, n1 = world.children.length;
-        stool(0, 0, "fluted", 1);
-        const g = new THREE.Group(); g.position.set(cx + Math.cos(f) * 0.62, 0, cy + Math.sin(f) * 0.62); g.rotation.y = Math.PI / 2 - f;
+        armchair(SZ);
+        const g = new THREE.Group(); g.position.set(cx + Math.cos(f) * 0.68, 0, cy + Math.sin(f) * 0.68); g.rotation.y = Math.PI / 2 - f;
         world.children.slice(n1).forEach(o => g.add(o)); world.add(g); });
       return; }
-    [[XE + 0.10, 1], [XW - 0.10, -1]].forEach(([sx, side]) => [0, 1].forEach(i => {   // 2 stools on the living-room side, 2 on the kitchen side
-      const n1 = world.children.length, sy = IY0 + IL / 2 + (i - 0.5) * 0.50;
-      stool(0, 0, kind === "xlegs" ? "fluted" : kind, 1);
+    [[XE + 0.18, 1], [XW - 0.18, -1]].forEach(([sx, side]) => [0, 1].forEach(i => {   // 2 chairs on the living-room side, 2 on the kitchen side
+      const n1 = world.children.length, sy = IY0 + IL / 2 + (i - 0.5) * 0.56;
+      armchair(SZ);
       const g = new THREE.Group(); g.position.set(sx, 0, sy); g.rotation.y = side * Math.PI / 2;
       world.children.slice(n1).forEach(o => g.add(o)); world.add(g); }));
   };
@@ -2304,6 +2331,8 @@ document.getElementById("lighting").onchange = e => {
 };
 { const ff = document.getElementById("flatfloor");
   Object.entries(FLATFLOORS).forEach(([k, c]) => { const o = document.createElement("option"); o.value = k; o.textContent = c.name; ff.appendChild(o); });
+  ff.value = "etaupe90";                                            // owner 2026-12-11: turned dark-taupe herringbone is the default (saved choice reset once)
+  try { if (localStorage.getItem("flat60-fdef90") !== "1") { localStorage.removeItem("flat60-flatfloor"); localStorage.setItem("flat60-fdef90", "1"); } } catch (e) {}
   try { const v = localStorage.getItem("flat60-flatfloor"); if (v && FLATFLOORS[v]) ff.value = v; } catch (e) {}
   FLATFLOOR = ff.value;
   ff.onchange = () => { FLATFLOOR = ff.value; try { localStorage.setItem("flat60-flatfloor", ff.value); } catch (e) {} build(); }; }
