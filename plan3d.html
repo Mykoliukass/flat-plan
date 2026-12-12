@@ -103,6 +103,11 @@
       <option value="island">Tops: dark grey stone island, light worktops</option>
       <option value="light">Tops: light stone (previous)</option>
     </select>
+    <select autocomplete="off" id="walls" title="Wall paint (owner 2026-12-12: two limewash options)">
+      <option value="sand" selected>Walls: limewash, warm sand (default)</option>
+      <option value="clay">Walls: limewash, terracotta clay</option>
+      <option value="plain">Walls: plain white (previous)</option>
+    </select>
   </div>
   <div class="grp"><span class="cap">Lighting</span>
     <select autocomplete="off" id="lighting"><option value="baked" selected>Realistic (Blender) — day</option><option value="evening">Realistic (Blender) — evening, lamps only</option><option value="standard">Standard</option></select>
@@ -713,7 +718,7 @@ function fluteKey(key, horiz = false) {
   MATP[fk] = Object.assign({}, MATP[key], { normal: nk, normalScale: 1.4 });
   return fk;
 }
-let FIXTURES = "brass", MIRROR = "pebble", WOODFLUTE = "flat", BARSTYLE = "fluted", BASINSTYLE = "integrated", KFRONT = "white", KTOP = "dark";
+let FIXTURES = "brass", MIRROR = "pebble", WOODFLUTE = "flat", BARSTYLE = "fluted", BASINSTYLE = "integrated", KFRONT = "white", KTOP = "dark", WALLS = "sand";
 // brushed bronze: warm and only partly metallic, so it still reads as bronze (not black) in the dim, baked bathroom
 const bronze       = () => new THREE.MeshStandardMaterial({color: lin(0xb3814f), metalness: 0.6, roughness: 0.34});
 // non-plumbing metal (towel rail, glass profiles, door handles): with "Bronze plumbing" these stay matte black (owner, 2026-11-30)
@@ -899,6 +904,28 @@ function tmat(key, w, h) {
   if (M.rough) o.roughnessMap = tile(TEX[M.rough].t);                // per-tile gloss (zellige)
   return M.physical ? new THREE.MeshPhysicalMaterial(Object.assign(o, { clearcoat: M.clearcoat, clearcoatRoughness: M.clearcoatRoughness }))
                     : new THREE.MeshStandardMaterial(o);
+}
+// owner 2026-12-12 (ref. photos): limewash walls — soft clouds + criss-cross brush sweeps + fine grain, seamless → covers 2 × 2 m
+const LIMES = { sand: ["#d8cab4", "235,226,212", "176,156,128"], clay: ["#c09075", "214,172,148", "158,112,92"] };
+function wallPaint() {
+  if (!S || !LIMES[WALLS]) return C.wall;
+  const key = "lime_" + WALLS;
+  if (!TEX[key]) { const [base, lt, dk] = LIMES[WALLS]; let sd = 6007; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const t = canvasTex(512, 512, (g, W, H) => {
+      const wrap = f => [-W, 0, W].forEach(ox => [-H, 0, H].forEach(oy => f(ox, oy)));
+      g.fillStyle = base; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 70; i++) { const x = r() * W, y = r() * H, rad = 60 + r() * 160, l = r() > 0.5;           // big soft clouds
+        const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, `rgba(${l ? lt : dk},${(0.10 + r() * 0.16).toFixed(3)})`); gr.addColorStop(1, `rgba(${l ? lt : dk},0)`);
+        g.fillStyle = gr; wrap((ox, oy) => g.fillRect(x + ox - rad, y + oy - rad, 2 * rad, 2 * rad)); }
+      g.lineCap = "round";
+      for (let i = 0; i < 260; i++) { const x = r() * W, y = r() * H, a = r() * Math.PI * 2, L = 30 + r() * 90, l = r() > 0.45;   // brush sweeps
+        g.strokeStyle = `rgba(${l ? lt : dk},${(0.04 + r() * 0.08).toFixed(3)})`; g.lineWidth = 8 + r() * 26;
+        const bx = Math.cos(a) * L, by = Math.sin(a) * L, cx = -by * (0.3 + r() * 0.4), cy = bx * (0.3 + r() * 0.4);
+        wrap((ox, oy) => { g.beginPath(); g.moveTo(x + ox - bx, y + oy - by); g.quadraticCurveTo(x + ox + cx, y + oy + cy, x + ox + bx, y + oy + by); g.stroke(); }); }
+      for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${r() > 0.5 ? lt : dk},${(0.05 + r() * 0.10).toFixed(3)})`; g.fillRect(r() * W, r() * H, 1 + r() * 1.5, 1 + r() * 1.5); }
+    });
+    TEX[key] = { t, u: 2.0, v: 2.0 }; MATP[key] = { roughness: 0.95 }; }
+  const m = tmat(key, 1, 1); m.userData.tkey = key; return m;
 }
 // owner 2026-12-11: dark marble for the kitchen tops — dark warm grey (not black), soft clouds, fine light veins → covers 2.4 × 1.2 m
 let DKM_T = null;
@@ -1938,17 +1965,18 @@ function build() {
   const b = P.balcony; box(b.x,b.y,b.w,b.h,-0.12,-0.02,C.box,"balcony");
   box(b.x,b.y,b.w,0.03,-0.02,1.0,C.glass,"balcony railing",{transparent:true,opacity:0.35});
 
-  // structural walls
-  P.walls.forEach(([x,y,w,d]) => box(x,y,w,d,0,WH,C.wall));
+  // structural walls (owner 2026-12-12: "Walls" menu — plain, or limewash in warm sand / terracotta clay)
+  const WM = wallPaint();
+  P.walls.forEach(([x,y,w,d]) => box(x,y,w,d,0,WH,WM));
   // lintels over interior openings and the entrance
-  P.openings.forEach(([x1,y1,x2,y2]) => { if (WH > DOOR) box(3.72,Math.min(y1,y2),0.13,Math.abs(y2-y1),DOOR,WH,C.wall); });
-  if (WH > DOOR) box(2.35,7.88,1.05,0.20,DOOR,WH,C.wall);
+  P.openings.forEach(([x1,y1,x2,y2]) => { if (WH > DOOR) box(3.72,Math.min(y1,y2),0.13,Math.abs(y2-y1),DOOR,WH,WM); });
+  if (WH > DOOR) box(2.35,7.88,1.05,0.20,DOOR,WH,WM);
   // windows: sill + head + glass
   P.windows.forEach(([x1,y1,x2,y2,t,wlabel,opt],i) => {
     const hor = y1===y2, rx = hor?Math.min(x1,x2):x1-t/2, ry = hor?y1-t/2:Math.min(y1,y2),
           rw = hor?Math.abs(x2-x1):t, rd = hor?t:Math.abs(y2-y1), sill = SILL;
-    if (sill>0) box(rx,ry,rw,rd,0,Math.min(sill,WH),C.wall);
-    if (WH > HEAD) box(rx,ry,rw,rd,HEAD,WH,C.wall);
+    if (sill>0) box(rx,ry,rw,rd,0,Math.min(sill,WH),WM);
+    if (WH > HEAD) box(rx,ry,rw,rd,HEAD,WH,WM);
     const gl = Math.min(HEAD,WH);
     if (gl > sill) box(hor?rx:rx+t/2-0.01, hor?ry+t/2-0.01:ry, hor?rw:0.02, hor?0.02:rd, sill, gl, C.glass,
                        i===0?"balcony door + window":"window", {transparent:true,opacity:0.35});
@@ -2405,7 +2433,7 @@ document.getElementById("lighting").onchange = e => {
   BIGKEY = "bigtile_" + bs.value;
   bs.onchange = () => { BIGKEY = "bigtile_" + bs.value; try { localStorage.setItem("flat60-bigtile", bs.value); } catch (e) {} build(); }; }
 
-[["fixtures", v => FIXTURES = v], ["mirror", v => MIRROR = v], ["woodflute", v => WOODFLUTE = v], ["barstyle", v => BARSTYLE = v], ["basinstyle", v => BASINSTYLE = v], ["kfront", v => KFRONT = v], ["ktop", v => KTOP = v]].forEach(([id, set]) => {
+[["fixtures", v => FIXTURES = v], ["mirror", v => MIRROR = v], ["woodflute", v => WOODFLUTE = v], ["barstyle", v => BARSTYLE = v], ["basinstyle", v => BASINSTYLE = v], ["kfront", v => KFRONT = v], ["ktop", v => KTOP = v], ["walls", v => WALLS = v]].forEach(([id, set]) => {
   const el = document.getElementById(id);
   try { const v = localStorage.getItem("flat60-" + id); if (v && [...el.options].some(o => o.value === v)) el.value = v; } catch (e) {}
   set(el.value);
