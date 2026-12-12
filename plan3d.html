@@ -69,41 +69,56 @@
     <button id="reset" title="Forget the menu choices saved in this browser and start again from the default look">↺ Reset to default</button>
   </div>
   <div class="grp"><span class="cap">Furniture &amp; kitchen</span>
-    <label class="inline"><input autocomplete="off" id="fbed" type="checkbox" checked> Bed + night stands</label>
-    <label class="inline"><input autocomplete="off" id="fsofa" type="checkbox" checked> Sofa + coffee table</label>
-    <select autocomplete="off" id="sofacol" title="Sofa colours. Smoked oak = dark, low-saturation orange: its complement is blue, so a deep petrol-blue sofa sits calmly on it; rust + ochre cushions repeat the floor's warm family and are split-complements of the blue">
+    <!-- owner 2026-12-12: pick a part first, then only its options show -->
+    <select autocomplete="off" id="fsec" title="Which part to adjust">
+      <option value="cab" selected>Adjust: kitchen cabinets</option>
+      <option value="table">Adjust: kitchen table</option>
+      <option value="chairs">Adjust: dining chairs</option>
+      <option value="room">Adjust: sofa, bed + walls</option>
+    </select>
+    <label class="inline" data-sec="room"><input autocomplete="off" id="fbed" type="checkbox" checked> Bed + night stands</label>
+    <label class="inline" data-sec="room"><input autocomplete="off" id="fsofa" type="checkbox" checked> Sofa + coffee table</label>
+    <select autocomplete="off" data-sec="room" id="sofacol" title="Sofa colours. Smoked oak = dark, low-saturation orange: its complement is blue, so a deep petrol-blue sofa sits calmly on it; rust + ochre cushions repeat the floor's warm family and are split-complements of the blue">
       <option value="petrol" selected>Sofa: petrol blue velvet, rust + ochre cushions (for the dark oak floor)</option>
       <option value="olive">Sofa: olive green velvet, rust + cream cushions</option>
       <option value="green">Sofa: emerald velvet, burgundy cushion (previous)</option>
     </select>
-    <select autocomplete="off" id="kitchen" title="Kitchen layout (no colours yet)">
+    <select autocomplete="off" data-sec="cab" id="kitchen" title="Kitchen layout (no colours yet)">
       <option value="none">Kitchen: none</option>
       <option value="A">Kitchen A — fridge by the stub wall, corner cabinet, bar</option>
       <option value="B">Kitchen B — whole wall tall, sink on the side, bar</option>
       <option value="C">Kitchen C — like A, but oven + hob by the fridge, dishwasher 45 + sink 60 on the side wall, magic-corner baskets</option>
       <option value="D" selected>Kitchen D — like C but sink by the fridge, oven + hob on the side run (corner 110, drawers 60) + a separate island in line with the stub wall (default)</option>
     </select>
-    <select autocomplete="off" id="barstyle" title="Bar style">
+    <select autocomplete="off" data-sec="table" id="barstyle" title="Table / bar style">
       <option value="fluted">Bar / table: fluted walnut legs, same top as the worktops</option>
-      <option value="xlegs">Table: oak top on crossed black legs (ref.)</option>
-      <option value="round" selected>Table: round Ø100, white-oak sunburst top, black tulip base (default)</option>
+      <option value="xlegs">Table: crossed black legs (ref.)</option>
+      <option value="round" selected>Table: round Ø100, black tulip base (default)</option>
       <option value="block">Bar: solid oak block with slats</option>
       <option value="shelves">Bar: bar-height table with open shelves</option>
       <option value="none">Bar: none (no bar table)</option>
     </select>
-    <select autocomplete="off" id="kfront" title="Kitchen cabinet fronts (owner 2026-12-11: a couple of wood options)">
+    <select autocomplete="off" data-sec="table" id="ttop" title="Table top (round + crossed-leg tables)">
+      <option value="oak" selected>Table top: white oak (sunburst on the round table) (default)</option>
+      <option value="stone">Table top: same as the kitchen worktops</option>
+    </select>
+    <select autocomplete="off" data-sec="chairs" id="chairs" title="Dining chairs round the table">
+      <option value="velvet" selected>Chairs: emerald velvet, quilted tub back, black legs (default)</option>
+      <option value="walnut">Chairs: walnut A-frame, brown woven fabric</option>
+    </select>
+    <select autocomplete="off" data-sec="cab" id="kfront" title="Kitchen cabinet fronts (owner 2026-12-11: a couple of wood options)">
       <option value="white" selected>Fronts: warm white (default)</option>
       <option value="walnut">Fronts: walnut</option>
       <option value="smoked">Fronts: smoked oak</option>
-      <option value="oak">Fronts: natural oak</option>
+      <option value="shaker">Fronts: quarter-sawn oak shaker, brass handles (ref.)</option>
     </select>
-    <select autocomplete="off" id="ktop" title="Kitchen worktop + island top (owner 2026-12-11: dark marble, not black)">
+    <select autocomplete="off" data-sec="cab" id="ktop" title="Kitchen worktop + island top (owner 2026-12-11: dark marble, not black)">
       <option value="dark" selected>Tops: dark grey stone, concrete look (ref.) — worktops + island (default)</option>
       <option value="marble">Tops: dark marble — worktops + island</option>
       <option value="island">Tops: dark grey stone island, light worktops</option>
       <option value="light">Tops: light stone (previous)</option>
     </select>
-    <select autocomplete="off" id="walls" title="Wall paint (owner 2026-12-12: two limewash options)">
+    <select autocomplete="off" data-sec="room" id="walls" title="Wall paint (owner 2026-12-12: two limewash options)">
       <option value="sand" selected>Walls: limewash, warm sand (default)</option>
       <option value="clay">Walls: limewash, terracotta clay</option>
       <option value="plain">Walls: plain white (previous)</option>
@@ -212,7 +227,35 @@ function box(x,y,w,d,z0,z1,color,label,opts={}) {
   return m;
 }
 // a material marked with userData.tkey (kitchen wood fronts) is re-made per part, so the grain keeps its real size
-function sizedMat(c, w, h) { return c && c.isMaterial && c.userData.tkey ? tmat(c.userData.tkey, w, h) : c; }
+function sizedMat(c, w, h) { return c && c.isMaterial && c.userData.shaker ? shakerMat(w, h) : c && c.isMaterial && c.userData.tkey ? tmat(c.userData.tkey, w, h) : c; }
+// owner 2026-12-12 (ref. photo): quarter-sawn oak shaker fronts — 6.5 cm frame (vertical-grain stiles, horizontal-grain rails),
+// recessed centre panel with a shadow / highlight bevel, ray flecks; one texture per part size (cached), so the frame keeps its width
+const SHAKER = {};
+function shakerMat(w, h) {
+  const key = w.toFixed(2) + "x" + h.toFixed(2);
+  if (!SHAKER[key]) { let sd = 1213 + Math.round(w * 977 + h * 131); const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    const PPM = 320, W = Math.max(8, Math.round(w * PPM)), H = Math.max(8, Math.round(h * PPM)), f = Math.round(0.065 * PPM);
+    const grain = (g, x, y, ww, hh, vert) => { g.save(); g.beginPath(); g.rect(x, y, ww, hh); g.clip();
+      g.fillStyle = `rgb(${138 + r() * 10 | 0},${96 + r() * 8 | 0},${58 + r() * 6 | 0})`; g.fillRect(x, y, ww, hh);
+      const L = vert ? ww : hh;
+      for (let i = 0; i < L; i += 1.5 + r() * 3) { g.strokeStyle = r() > 0.3 ? `rgba(76,50,28,${(0.10 + r() * 0.25).toFixed(2)})` : `rgba(190,150,104,${(0.10 + r() * 0.2).toFixed(2)})`;
+        g.lineWidth = 0.5 + r() * 1.4; g.beginPath(); if (vert) { g.moveTo(x + i, y); g.lineTo(x + i + (r() - 0.5) * 3, y + hh); } else { g.moveTo(x, y + i); g.lineTo(x + ww, y + i + (r() - 0.5) * 3); } g.stroke(); }
+      for (let i = 0; i < ww * hh / 900; i++) { g.fillStyle = `rgba(196,160,116,${(0.12 + r() * 0.18).toFixed(2)})`;   // ray flecks
+        const fx = x + r() * ww, fy = y + r() * hh; vert ? g.fillRect(fx, fy, 1.5, 4 + r() * 10) : g.fillRect(fx, fy, 4 + r() * 10, 1.5); }
+      g.restore(); };
+    const t = canvasTex(W, H, (g) => {
+      const framed = w > 0.22 && h > 0.16;
+      grain(g, 0, 0, W, H, true);
+      if (!framed) return;
+      grain(g, f, 0, W - 2 * f, f, false); grain(g, f, H - f, W - 2 * f, f, false);                     // rails
+      g.fillStyle = "rgba(40,24,12,0.45)"; g.fillRect(f, f, W - 2 * f, 3); g.fillRect(f, f, 3, H - 2 * f);   // panel bevel: shadow top / left
+      g.fillStyle = "rgba(230,196,150,0.35)"; g.fillRect(f, H - f - 3, W - 2 * f, 3); g.fillRect(W - f - 3, f, 3, H - 2 * f);
+      g.strokeStyle = "rgba(40,24,12,0.5)"; g.lineWidth = 1; g.strokeRect(0.5, 0.5, W - 1, H - 1);
+      g.beginPath(); g.moveTo(f, 0); g.lineTo(f, f); g.moveTo(W - f, 0); g.lineTo(W - f, f); g.moveTo(f, H); g.lineTo(f, H - f); g.moveTo(W - f, H); g.lineTo(W - f, H - f); g.stroke();   // rail joints
+    });
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; SHAKER[key] = t; }
+  return new THREE.MeshStandardMaterial({ map: SHAKER[key], roughness: 0.6, metalness: 0 });
+}
 function prism(poly, z0, z1, color, label) {           // extruded plan polygon
   const s = new THREE.Shape(poly.map(([x,y]) => new THREE.Vector2(x, -y)));
   const g = new THREE.ExtrudeGeometry(s, {depth:z1-z0, bevelEnabled:false});
@@ -718,7 +761,7 @@ function fluteKey(key, horiz = false) {
   MATP[fk] = Object.assign({}, MATP[key], { normal: nk, normalScale: 1.4 });
   return fk;
 }
-let FIXTURES = "brass", MIRROR = "pebble", WOODFLUTE = "flat", BARSTYLE = "fluted", BASINSTYLE = "integrated", KFRONT = "white", KTOP = "dark", WALLS = "sand";
+let FIXTURES = "brass", MIRROR = "pebble", WOODFLUTE = "flat", BARSTYLE = "fluted", BASINSTYLE = "integrated", KFRONT = "white", KTOP = "dark", WALLS = "sand", TTOP = "oak", CHAIRS = "velvet";
 // brushed bronze: warm and only partly metallic, so it still reads as bronze (not black) in the dim, baked bathroom
 const bronze       = () => new THREE.MeshStandardMaterial({color: lin(0xb3814f), metalness: 0.6, roughness: 0.34});
 // non-plumbing metal (towel rail, glass profiles, door handles): with "Bronze plumbing" these stay matte black (owner, 2026-11-30)
@@ -757,7 +800,11 @@ const FLATFLOORS = {
   etaupe:{ name: "Herringbone oak — dark taupe, brushed, 15 × 60 (photo)", plank: 0.15, n: 4, base: [86, 67, 55], spread: 10, grain: "44,32,25", light: "134,110,92", warm: "116,84,62", knot: "36,26,20", knots: 0.25 },
   // owner 2026-12-11: the same dark taupe floor laid turned 90° (same planks, only the direction of the zigzag differs)
   etaupe90: { name: "Herringbone oak — dark taupe, brushed, 15 × 60 — turned 90°", same: "etaupe", turn: Math.PI / 2 },
+  // owner 2026-12-12: the same turned floor, 15 % lighter (texture tint 0xc4 × 1.15 ≈ 0xe1)
+  etaupe90l: { name: "Herringbone oak — dark taupe, brushed, 15 × 60 — turned 90°, 15 % lighter", same: "etaupe", turn: Math.PI / 2, tint: 0xe1e1e1 },
 };
+// owner 2026-12-12: kept for the textures they feed (parquet woods), but no longer offered in the Flat floor menu
+const FLOOR_HIDE = ["hlight", "vers_l", "vers_d", "diamond_r"];
 { const keep = seed; seed = 4421;
   const PX = 1024;
   Object.entries(FLATFLOORS).filter(([, c]) => c.base).forEach(([k, c]) => {
@@ -807,7 +854,7 @@ const FLATFLOORS = {
   });
   Object.entries(FLATFLOORS).filter(([, c]) => c.same).forEach(([k, c]) => {   // same texture, laid in another direction
     TEX["ff_" + k] = TEX["ff_" + c.same];
-    MATP_EXTRA["ff_" + k] = { ...MATP_EXTRA["ff_" + c.same], rot: MATP_EXTRA["ff_" + c.same].rot + c.turn }; });
+    MATP_EXTRA["ff_" + k] = { ...MATP_EXTRA["ff_" + c.same], rot: MATP_EXTRA["ff_" + c.same].rot + c.turn, ...(c.tint ? { tint: c.tint } : {}) }; });
   seed = keep; }
 /* ---- Square parquet patterns (owner picks + photo ref, 2026-11-28). Textures are made on first use. ---- */
 const PQWOOD = {
@@ -1204,7 +1251,7 @@ function applyBake() {
 }
 let BAKE_ENV = 0.55;
 let BAKE_INTENSITY = 1.25 / Math.PI;         // set from lightmap.json (three.js multiplies lightmaps by π)
-const BAKE_VER = "2026-12-11b";                 // bump after each re-bake so browsers fetch the new files
+const BAKE_VER = "2026-12-12a";                 // bump after each re-bake so browsers fetch the new files
 
 /* ---- export for Blender: open plan3d.html?export-bake locally with `python3 bake/receive_export.py` running ----
    Exports every bake candidate in world coordinates as b0..bN (same order applyBake uses), plain colours only
@@ -1445,12 +1492,14 @@ function addKitchen(WH) {
   const n0 = world.children.length;
   const BLK = 0x1c1d1f, ST = 0xb8bbbf;
   // owner 2026-12-11: wood fronts as an option (the grain is scaled per part, see sizedMat); dark marble tops
-  const F = S && KFRONT !== "white" ? (() => { const m = tmat("wood_" + KFRONT, 0.6, 0.8); m.userData.tkey = "wood_" + KFRONT; return m; })() : 0xf1efea;
+  const F = S && KFRONT === "shaker" ? (() => { const m = shakerMat(0.6, 0.8); m.userData.shaker = true; return m; })()
+          : S && KFRONT !== "white" ? (() => { const m = tmat("wood_" + KFRONT, 0.6, 0.8); m.userData.tkey = "wood_" + KFRONT; return m; })() : 0xf1efea;
   const dkT = (w, d) => S ? (KTOP === "marble" ? darkMarble(w, d) : darkConcrete(w, d)) : (KTOP === "marble" ? 0x57524c : 0x555352);
   const DKNAME = KTOP === "marble" ? "dark marble" : "dark grey stone, concrete look";
   const TOPLAB = KTOP === "dark" || KTOP === "marble" ? "worktop — " + DKNAME : "worktop";
   const TOPw = (w, d) => KTOP === "dark" || KTOP === "marble" ? dkT(w, d) : 0xb7b3aa, TOPi = (w, d) => KTOP === "light" ? 0xdcd7cf : dkT(w, d);
-  const PULL = mat(0x1c1d1f, {roughness: 0.35, metalness: 0.6});
+  const PULL = KFRONT === "shaker" ? mat(0xb8924f, {roughness: 0.28, metalness: 0.85})     // shaker fronts: polished brass handles
+                                   : mat(0x1c1d1f, {roughness: 0.35, metalness: 0.6});
   const PL = F;                                     // owner 2026-12-11: plinths follow the fronts (white / wood)                   // slim black edge pulls
   const Dp = 0.60, TH = 0.90, Y0 = 6.005 - Dp, TALL = Math.min(WH, 2.70);
   const sBase = (a, b, l) => { box(a, Y0 + 0.05, b - a, Dp - 0.05, 0, 0.10, PL); box(a, Y0, b - a, Dp, 0.10, TH - 0.04, F, l); };
@@ -1574,7 +1623,27 @@ function addKitchen(WH) {
   // armchair (owner 2026-12-11, later ref. photo): emerald velvet tub chair — one curved shell for back + arms (back high, sloping
   // down into the arms), diamond-quilted inside, plain velvet outside, loose seat cushion, four splayed tapered black steel legs;
   // built at the origin, back towards +y; SZ = seat height (on the counter-height tables it simply sits higher)
-  const armchair = (SZ) => {
+  // walnut A-frame armchair (owner 2026-12-11, first chair ref. photo): front leg + raked back leg meet under the armrest, brown
+  // woven fabric seat + curved back shell; back towards +y; counter version (SZ > 0.55) gets a footrest
+  const walnutChair = (SZ) => {
+    const wal = S ? tmat("wood_walnut", 0.1, 0.8) : mat(C.wood), fab = mat(0x40352f, {roughness: 1}), lab = "chair — walnut A-frame, brown woven fabric";
+    const rod = (ax, ay, az, bx, by, bz, w = 0.032) => { const a = new THREE.Vector3(ax, az, ay), b = new THREE.Vector3(bx, bz, by), d = b.clone().sub(a);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, d.length(), 0.036), wal); m.position.copy(a.clone().add(b).multiplyScalar(0.5));
+      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); world.add(m); m.userData.label = lab; pickables.push(m); };
+    const AZ = SZ + 0.20;
+    [-0.235, 0.235].forEach(x => {
+      rod(x, -0.215, 0, x, -0.195, AZ); rod(x, 0.255, 0, x, 0.015, AZ); rod(x, -0.215, AZ + 0.01, x, 0.20, AZ + 0.02, 0.036);
+      if (SZ > 0.55) rod(x, -0.21, 0.28, x, 0.17, 0.28, 0.022); });
+    if (SZ > 0.55) rod(-0.235, -0.21, 0.28, 0.235, -0.21, 0.28, 0.024);
+    box(-0.22, -0.20, 0.44, 0.40, SZ - 0.09, SZ - 0.055, wal, lab);
+    box(-0.235, -0.215, 0.47, 0.44, SZ - 0.055, SZ, fab, "chair seat — brown woven fabric");
+    const R = 0.30, cyc = 0.215 - R, z0 = SZ + 0.13, z1 = SZ + 0.42;
+    [R, R - 0.035].forEach(r => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, z1 - z0, 28, 1, true, -0.85, 1.7), new THREE.MeshStandardMaterial({ color: lin(0x40352f), roughness: 1, side: THREE.DoubleSide }));
+      m.position.set(0, (z0 + z1) / 2, cyc); world.add(m); m.userData.label = "chair back — curved shell, brown woven fabric"; pickables.push(m); });
+    const cap = new THREE.Mesh(new THREE.RingGeometry(R - 0.035, R, 28, 1, -Math.PI / 2 - 0.85, 1.7), fab); cap.rotation.x = -Math.PI / 2;
+    cap.position.set(0, z1, cyc); world.add(cap);
+  };
+  const velvetChair = (SZ) => {
     const lab = "chair — emerald velvet, diamond-quilted tub back, black steel legs";
     const vel = S ? velvetMat(1, 1) : mat(0x175c46, {roughness: 0.9}), velB = S ? velvetMat(0.5, 0.5) : vel;
     let quilt = vel;
@@ -1629,7 +1698,8 @@ function addKitchen(WH) {
       const LW = (ID - 2 * OV) / 3;
       [IY0 + 0.04, IY1 - 0.10].forEach(y => [XW + 0.03, XE - 0.03 - LW].forEach(x => box(x, y, LW, 0.06, 0, ZT - 0.03, fl, "island leg — fluted walnut")));
     } else if (kind === "xlegs") {                 // owner 2026-12-11 (ref. picture): oak top on four crossed black steel legs
-      box(XW, IY0, ID, IL, ZT - 0.03, ZT, S ? tmat("wood_oak", ID, IL) : C.wood, lab + " — natural oak top on crossed black legs");
+      box(XW, IY0, ID, IL, ZT - 0.03, ZT, TTOP === "stone" ? TOPw(ID, IL) : S ? tmat("wood_whiteoak", ID, IL) : C.wood,
+          lab + (TTOP === "stone" ? " — same top as the worktops" : " — white oak top") + ", crossed black legs");
       const cx = XW + ID / 2, cy = IY0 + IL / 2, legM = mat(0x232426, {roughness: 0.55, metalness: 0.3});
       [[1, 1], [-1, 1], [-1, -1], [1, -1]].forEach(([sx, sy], k) => {
         const a = new THREE.Vector3(cx + sx * 0.25, 0, cy + sy * 0.40);                         // foot
@@ -1640,10 +1710,11 @@ function addKitchen(WH) {
       box(cx - 0.16, cy - 0.20, 0.32, 0.40, ZT - 0.05, ZT - 0.03, 0x232426, null);             // mounting plate
     } else if (kind === "round") {                 // owner 2026-12-11 (ref. picture): round Ø100, same centre, walnut sunburst top, black tulip base
       const cx = XW + ID / 2, cy = IY0 + IL / 2, R = 0.50, blk = mat(0x1b1b1c, {roughness: 0.45});
-      const edge = S ? tmat("wood_whiteoak", 3.1, 0.03) : mat(0xcbb593), topT = sunburstTex();
-      const topM = new THREE.MeshStandardMaterial({ map: topT, roughness: 0.45 });
+      // owner 2026-12-12: "Table top" menu — white-oak sunburst, or the same top as the kitchen worktops
+      const stoneT = TTOP === "stone", edge = stoneT ? mat(TOPw(3.1, 0.03)) : S ? tmat("wood_whiteoak", 3.1, 0.03) : mat(0xcbb593);
+      const topM = stoneT ? mat(TOPw(1.0, 1.0)) : new THREE.MeshStandardMaterial({ map: sunburstTex(), roughness: 0.45 });
       const tp = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.03, 72), [edge, topM, edge]);
-      tp.position.set(cx, ZT - 0.015, cy); world.add(tp); tp.userData.label = "round table Ø100 — white-oak sunburst veneer top"; pickables.push(tp);
+      tp.position.set(cx, ZT - 0.015, cy); world.add(tp); tp.userData.label = stoneT ? "round table Ø100 — same top as the kitchen worktops" : "round table Ø100 — white-oak sunburst veneer top"; pickables.push(tp);
       const prof = [[0, 0], [0.24, 0], [0.25, 0.008], [0.23, 0.022], [0.09, 0.045], [0.055, 0.12], [0.045, 0.40], [0.055, 0.70], [0.10, ZT - 0.05], [0.13, ZT - 0.03], [0, ZT - 0.03]]
         .map(([r_, z]) => new THREE.Vector2(r_, z));
       const base = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), blk); base.position.set(cx, 0, cy); world.add(base);
@@ -1658,8 +1729,8 @@ function addKitchen(WH) {
       [0.04, 0.28, 0.52, 0.76].forEach(z => box(XW, IY0 + 0.02, ID, 0.28, z, z + 0.02, oak, "open shelf (living-room end)"));
       box(XW, IY1 - 0.04, ID, 0.04, 0, ZT - 0.03, oak, "island end panel (kitchen end)");
     }
-    // owner 2026-12-11: walnut A-frame armchairs (ref. photo) round every table style; counter-height version on the high tables
-    const SZ = ZT < 0.8 ? 0.46 : ZT - 0.27;
+    // owner 2026-12-11/12: chairs round every table style ("Dining chairs" menu); counter-height version on the high tables
+    const SZ = ZT < 0.8 ? 0.46 : ZT - 0.27, armchair = CHAIRS === "walnut" ? walnutChair : velvetChair;
     if (kind === "round") {                       // 4 chairs round the table, each facing the centre
       const cx = XW + ID / 2, cy = IY0 + IL / 2;
       [45, 135, 225, 315].forEach(deg => { const f = deg * Math.PI / 180, n1 = world.children.length;
@@ -1772,13 +1843,25 @@ function addKitchen(WH) {
     // owner's model) is built into the wall cabinets just right of the corner, bottom in line with the cabinets (1.55)
     // owner 2026-12-06 (later): microwave moved to the wall cabinet above the sink (x 0.9–1.5, centred on the sink)
     const MZ0 = GZ1 + 0.03, MX0 = 0.9, MW = 0.595, MD = 0.347, MH = 0.388;
-    sUp(0, KC ? 0.6 : MX0, MZ0, TALL, "wall cabinets (corner)");
+    // owner 2026-12-12: wall cabinets on the kitchen wall open (hollow carcass + door); hingeW = hinge on the west edge
+    const upS = (id, a, b, z0, z1, hingeW, label, openA = false) => { const y0 = 6.005 - 0.35, tt = 0.018;
+      box(a, 6.005 - tt, b - a, tt, z0, z1, IN, null);                                                        // back
+      if (!openA) box(a, y0, tt, 0.35 - tt, z0, z1, F, null);
+      box(b - tt, y0, tt, 0.35 - tt, z0, z1, F, null);
+      box(a, y0, b - a, 0.35 - tt, z0, z0 + tt, F, null); box(a, y0, b - a, 0.35 - tt, z1 - tt, z1, F, null);
+      if (z1 - z0 > 0.6) box(a + tt, y0 + 0.02, b - a - 2 * tt, 0.30, (z0 + z1) / 2, (z0 + z1) / 2 + tt, IN, null);
+      hingeW ? leaf(id, a + 0.002, y0 - 0.011, z0 + 0.01, z1 - 0.01, b - a - 0.004, Lf, 95, F, label, -1)
+             : leaf(id, b - 0.002, y0 - 0.011, z0 + 0.01, z1 - 0.01, b - a - 0.004, Rf, -265, F, label, 1); };
+    if (KD) {     // D: L-shaped corner wall cabinet — the west-run cabinet's carcass runs right into the corner (see kb:u1), this door
+                  // closes the kitchen-wall side of the L, so the whole corner is one open space behind two doors
+      upS("kb:u0", 0.35, 0.6, MZ0, TALL, false, "corner wall cabinet (L-shaped, open right into the corner) — kitchen-wall door", true);
+    } else sUp(0, KC ? 0.6 : MX0, MZ0, TALL, "wall cabinets (corner)");
     if (KD) {     // D: microwave in the wall cabinets above the sink (as asked for C), cabinet above it
-      box(0.6, 6.005 - 0.35, MW + 0.005, 0.35, MZ0 + MH + 0.004, TALL, F, "cabinet above the microwave");
+      upS("kb:umw", 0.6, 0.6 + MW + 0.005, MZ0 + MH + 0.004, TALL, true, "cabinet above the microwave");
       box(0.6025, 6.005 - MD - 0.005, MW, MD, MZ0, MZ0 + MH, BLK, "built-in microwave 59.5 × 34.7 × 38.8 cm (above the sink)");
       box(0.64, 6.005 - MD - 0.007, 0.38, 0.003, MZ0 + 0.05, MZ0 + MH - 0.06, 0x39434b, null);
       box(1.07, 6.005 - MD - 0.007, 0.09, 0.003, MZ0 + 0.10, MZ0 + MH - 0.10, 0x2a2e33, null);
-      sUp(1.2, 1.5, MZ0, TALL, "wall cabinet 30 up to the ceiling");
+      upS("kb:u30", 1.2, 1.5, MZ0, TALL, false, "wall cabinet 30 up to the ceiling (by the fridge)");
     } else if (KC) {     // hood over the hob, cabinet above it up to the ceiling (the microwave moves to the west wall)
       hoodS(0.6, 1.2, MZ0); sUp(0.6, 1.2, MZ0, TALL, "wall cabinet with the integrated hood (comment #21)");
       sUp(1.2, 1.5, MZ0, TALL, "wall cabinet 30 up to the ceiling");
@@ -1846,13 +1929,13 @@ function addKitchen(WH) {
       const ins = (z0, z1) => " — inside ≈ " + Math.round((b - a - 0.06) * 100) + " × " + Math.round((Dp - 0.08) * 100) + " × " + Math.round((z1 - z0 - 0.07) * 100) + " cm (w × d × h)";
       drawer("kb:dd1", "W", a, b, 0.12, 0.34, "drawer: food containers" + ins(0.12, 0.34)); drawer("kb:dd2", "W", a, b, 0.36, 0.58, "drawer: spices, pasta + dry goods" + ins(0.36, 0.58));
       drawer("kb:dd3", "W", a, b, 0.60, TH - 0.06, "drawer: cutlery" + ins(0.60, TH - 0.06)); }
-    const upper = (id, a, b2, z0, z1, hingeS) => { hollowW(a, b2, z0, z1, [(z0 + z1) / 2], 0.35);
+    const upper = (id, a, b2, z0, z1, hingeS, cEnd = b2) => { hollowW(a, cEnd, z0, z1, [(z0 + z1) / 2], 0.35);
       hingeS ? leaf(id, 0.361, b2 - 0.002, z0 + 0.01, z1 - 0.01, b2 - a - 0.004, 90, -8, F, "wall cabinet (hinged on the corner side)", 1)
              : leaf(id, 0.361, a + 0.002, z0 + 0.01, z1 - 0.01, b2 - a - 0.004, -90, 8, F, "wall cabinet", -1); };
     // comment #16 (2026-12-06): up to the ceiling, same 1.55 bottom as the kitchen-wall cabinets, and no gap in the corner
     // (the run now meets the kitchen-wall cabinets at y = 6.005 − 0.35)
     const UZ0 = GZ1 + 0.03, UY1 = 6.005 - 0.35;                                // hood over the hob by the corner (oven ↔ DW swap)
-    upper("kb:u1", 5.105 + WO, UY1, UZ0, TALL, KC);          // C: hinged on the corner side (comment #28)
+    upper("kb:u1", 5.105 + WO, UY1, UZ0, TALL, KC, KD ? 6.005 : UY1);   // C: hinged on the corner side (comment #28); D: carcass into the corner (owner 2026-12-12)
     if (!KC) { upper("kb:u2", 4.505, 5.105, UZ0, TALL); upper("kb:u3", 4.055, 4.505, UZ0, TALL); }
     else {        // C: cabinet over the dishwasher; the microwave (59.5 × 34.7 × 38.8) in the wall cabinets above the sink, cabinet above it
       const wd = 0.347, m0 = 3.9575 + XO;
@@ -2376,10 +2459,10 @@ document.getElementById("lighting").onchange = e => {
   loadBake().then(build).catch(err => { alert("Baked lighting not available yet (" + err + ")"); e.target.value = "standard"; BAKE_ON = false; build(); });
 };
 { const ff = document.getElementById("flatfloor");
-  Object.entries(FLATFLOORS).forEach(([k, c]) => { const o = document.createElement("option"); o.value = k; o.textContent = c.name; ff.appendChild(o); });
+  Object.entries(FLATFLOORS).filter(([k]) => !FLOOR_HIDE.includes(k)).forEach(([k, c]) => { const o = document.createElement("option"); o.value = k; o.textContent = c.name; ff.appendChild(o); });
   ff.value = "etaupe90";                                            // owner 2026-12-11: turned dark-taupe herringbone is the default (saved choice reset once)
   try { if (localStorage.getItem("flat60-fdef90") !== "1") { localStorage.removeItem("flat60-flatfloor"); localStorage.setItem("flat60-fdef90", "1"); } } catch (e) {}
-  try { const v = localStorage.getItem("flat60-flatfloor"); if (v && FLATFLOORS[v]) ff.value = v; } catch (e) {}
+  try { const v = localStorage.getItem("flat60-flatfloor"); if (v && FLATFLOORS[v] && !FLOOR_HIDE.includes(v)) ff.value = v; } catch (e) {}
   FLATFLOOR = ff.value;
   ff.onchange = () => { FLATFLOOR = ff.value; try { localStorage.setItem("flat60-flatfloor", ff.value); } catch (e) {} build(); }; }
 { const fs = document.getElementById("floortile");
@@ -2398,8 +2481,10 @@ document.getElementById("lighting").onchange = e => {
   ht.onchange = () => { HEADTILES = ht.value === "on"; try { localStorage.setItem("flat60-headtiles", ht.value); } catch (e) {} build(); };
   st.onchange = () => { STRIP = st.value; try { localStorage.setItem("flat60-strip", st.value); } catch (e) {} build(); }; }
 { const ws = document.getElementById("wood");
-  Object.entries(WOODS).forEach(([k, c]) => { const o = document.createElement("option"); o.value = k; o.textContent = c.name; ws.appendChild(o); });
-  try { const v = localStorage.getItem("flat60-wood"); if (v && WOODS[v]) ws.value = v; } catch (e) {}
+  // owner 2026-12-12: fewer bathroom woods in the menu (the textures stay — the kitchen fronts use some of them)
+  const WOOD_HIDE = ["oak", "smoked", "whiteoak", "mahogany", "ebony", "wenge", "reclaimed"];
+  Object.entries(WOODS).filter(([k]) => !WOOD_HIDE.includes(k)).forEach(([k, c]) => { const o = document.createElement("option"); o.value = k; o.textContent = c.name; ws.appendChild(o); });
+  try { const v = localStorage.getItem("flat60-wood"); if (v && WOODS[v] && !WOOD_HIDE.includes(v)) ws.value = v; } catch (e) {}
   WOODKEY = "wood_" + ws.value;
   ws.onchange = () => { WOODKEY = "wood_" + ws.value; try { localStorage.setItem("flat60-wood", ws.value); } catch (e) {} build(); }; }
 { const gs = document.getElementById("greentile");
@@ -2433,7 +2518,11 @@ document.getElementById("lighting").onchange = e => {
   BIGKEY = "bigtile_" + bs.value;
   bs.onchange = () => { BIGKEY = "bigtile_" + bs.value; try { localStorage.setItem("flat60-bigtile", bs.value); } catch (e) {} build(); }; }
 
-[["fixtures", v => FIXTURES = v], ["mirror", v => MIRROR = v], ["woodflute", v => WOODFLUTE = v], ["barstyle", v => BARSTYLE = v], ["basinstyle", v => BASINSTYLE = v], ["kfront", v => KFRONT = v], ["ktop", v => KTOP = v], ["walls", v => WALLS = v]].forEach(([id, set]) => {
+{ const fs = document.getElementById("fsec");                     // owner 2026-12-12: show only the chosen part's options
+  try { const v = localStorage.getItem("flat60-fsec"); if (v && [...fs.options].some(o => o.value === v)) fs.value = v; } catch (e) {}
+  const show = () => document.querySelectorAll("[data-sec]").forEach(el => { el.style.display = el.dataset.sec === fs.value ? "" : "none"; });
+  fs.onchange = () => { show(); try { localStorage.setItem("flat60-fsec", fs.value); } catch (e) {} }; show(); }
+[["fixtures", v => FIXTURES = v], ["mirror", v => MIRROR = v], ["woodflute", v => WOODFLUTE = v], ["barstyle", v => BARSTYLE = v], ["basinstyle", v => BASINSTYLE = v], ["kfront", v => KFRONT = v], ["ktop", v => KTOP = v], ["walls", v => WALLS = v], ["ttop", v => TTOP = v], ["chairs", v => CHAIRS = v]].forEach(([id, set]) => {
   const el = document.getElementById(id);
   try { const v = localStorage.getItem("flat60-" + id); if (v && [...el.options].some(o => o.value === v)) el.value = v; } catch (e) {}
   set(el.value);
@@ -2451,7 +2540,7 @@ const PRESETS = {
   moss:    { wood: "espresso", floortile: "terrazzo", greentile: "moss", bigtile: "terrazzo", bathside: "brown", tilelayout: "vanity",
              fixtures: "brass", mirror: "pebble", woodflute: "flat", basinstyle: "integrated" },
   // from the owner's refs (2026-11-30), kept by the owner
-  teal:    { wood: "reclaimed", floortile: "slate", greentile: "tealsq", bigtile: "concrete", bathside: "brown", tilelayout: "vanity",
+  teal:    { wood: "espresso", floortile: "slate", greentile: "tealsq", bigtile: "concrete", bathside: "brown", tilelayout: "vanity",
              fixtures: "brass", mirror: "roundwood", woodflute: "flat", basinstyle: "integrated" },
   dark:    { wood: "caramel", floortile: "taupe", greentile: "moss", bigtile: "taupe", bathside: "black", tilelayout: "none",
              fixtures: "bronze", mirror: "backlit", woodflute: "fluted", basinstyle: "integrated" },   // full-width carved top (owner, 2026-12-01)
