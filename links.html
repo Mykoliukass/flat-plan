@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flat Plan — Links</title>
+<style>
+  :root { --bg:#f6f4ef; --card:#ffffff; --ink:#1d1d1b; --muted:#6f6e68; --acc:#1f5c40; --line:#e3e0d8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161614; --card:#20201d; --ink:#ecebe6; --muted:#a3a29b; --acc:#6fbf95; --line:#34332f; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:28px 16px 56px; }
+  nav a { color:var(--acc); text-decoration:none; margin-right:14px; font-size:14px; }
+  h1 { font-size:28px; margin:14px 0 6px; letter-spacing:-0.01em; }
+  p.lead { color:var(--muted); margin:0 0 22px; }
+  h2 { font-size:17px; margin:26px 0 10px; }
+  .item { display:grid; grid-template-columns:200px 1fr; gap:16px; background:var(--card); border:1px solid var(--line);
+          border-radius:12px; padding:14px; margin-bottom:12px; }
+  .item img { width:200px; height:200px; object-fit:cover; border-radius:8px; background:var(--line); display:block; }
+  .item b { display:block; font-size:16px; margin-bottom:4px; }
+  .item a.shop { color:var(--acc); font-size:14px; word-break:break-word; }
+  .price { margin:8px 0 4px; font-size:22px; font-weight:650; }
+  .price small { font-size:14px; font-weight:400; color:var(--muted); }
+  .meta { color:var(--muted); font-size:14px; }
+  .note { margin-top:6px; font-size:14px; }
+  @media (max-width:560px) { .item { grid-template-columns:1fr; } .item img { width:100%; height:220px; } }
+  footer { margin-top:28px; color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<main>
+  <nav><a href="./">Home</a><a href="plan3d.html">3D view</a><a href="plan.html">2D plan</a></nav>
+  <h1>🔗 Links</h1>
+  <p class="lead">Products we're looking at, with the shop's photo and the loyalty-club price (free to join).</p>
+  <div id="list"></div>
+  <footer>Prices as shown on the shop's page on 13 Dec 2026, incl. VAT; they change often — click through for today's price.
+    Photos are the shop's own and load from the shop's site.</footer>
+</main>
+<script>
+// add products here: group, title, url, img (shop's product photo), loyalty price per m² + per pack, regular price, notes
+const LINKS = [
+  { group: "Tiles", title: "Cicogres QUARTZ, porcelain stoneware 60 × 120 cm, grey (Senukai)",
+    url: "https://www.senukai.lt/p/plyteles-akmens-mases-cicogres-quartz-60-cm-x-120-cm-pilka-sp/154fi",
+    img: "https://new.ksd-images.lt/display?path=aikido%2Fstore%2Fd5132cd9b6195ea6fe249ae1f7e72270.jpeg&op=resize&w=414&q=75",
+    m2: "18,99", pack: "27,35 € / pack of 1.44 m²", regular: "30,90 € / m² (44,50 € / pack)", note: "Large-format grey stone look." },
+  { group: "Tiles", title: "Cersanit Lines, Boseli, PS800 Wood brown, ceramic wall tile 59.8 × 29.8 cm (Senukai)",
+    url: "https://www.senukai.lt/p/plyteles-keramines-cersanit-lines-boseli-ps800-wood-brown-nt1483-001-1-59-8-cm-x-29-8-cm-ruda-sp/udm7",
+    img: "https://new.ksd-images.lt/display?path=aikido%2Fstore%2Febadb6cf6e0f2bb1cfa005edfd575e39.jpeg&op=resize&w=414&q=75",
+    m2: "11,50", pack: "14,38 € / pack of 1.25 m²", regular: "14,50 € / m² (18,13 € / pack)",
+    note: "Wood-slat look — candidate for the wall behind the vanity. Wall tile only (not for floors)." },
+];
+const list = document.getElementById("list"); let last = null;
+LINKS.forEach(l => {
+  if (l.group !== last) { const h = document.createElement("h2"); h.textContent = l.group; list.appendChild(h); last = l.group; }
+  const d = document.createElement("div"); d.className = "item";
+  d.innerHTML = `<a href="${l.url}" target="_blank" rel="noopener"><img src="${l.img}" alt="" loading="lazy" referrerpolicy="no-referrer"></a>
+    <div><b></b><a class="shop" href="${l.url}" target="_blank" rel="noopener">Open in the shop ↗</a>
+    <div class="price">${l.m2} € <small>/ m² · loyalty price</small></div>
+    <div class="meta">${l.pack}<br>Regular price: ${l.regular}</div><div class="note"></div></div>`;
+  d.querySelector("b").textContent = l.title; d.querySelector(".note").textContent = l.note || "";
+  list.appendChild(d);
+});
+</script>
+</body>
+</html>
