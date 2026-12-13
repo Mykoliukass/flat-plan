@@ -1196,20 +1196,118 @@ function sunburstTex() {
     }); }
   return SUN_T;
 }
+// owner 2026-12-13 ("more realistic"): the round table's sunburst cut from the photo-scanned oak (tex/oak_grain.jpg, 2048 px ≈ 1 m,
+// so 1 : 1 on the Ø100 top): 8 wedges, grain running out from the centre, each wedge book-matched a touch off-axis with its own tone,
+// thin veneer joints; a matching relief map (grain + joints). Falls back to the drawn sunburst until the photo has loaded.
+let SUNR = null;
+function sunburstReal() {
+  if (!OAK_OK) return null;
+  if (!SUNR) { const PX = 2048, c = PX / 2, N = 8, hc = document.createElement("canvas"); hc.width = hc.height = 1024; const h = hc.getContext("2d");
+    h.fillStyle = "rgb(200,200,200)"; h.fillRect(0, 0, 1024, 1024);
+    const tone = [0, 6, -4, 8, -2, 5, -6, 3];
+    const t = canvasTex(PX, PX, (g) => {
+      for (let k = 0; k < N; k++) { const a0 = k * 2 * Math.PI / N, a1 = a0 + 2 * Math.PI / N, bis = (a0 + a1) / 2;
+        for (const [cg, s, hgt] of [[g, 1, false], [h, 0.5, true]]) {
+          cg.save(); cg.beginPath(); cg.moveTo(c * s, c * s); cg.arc(c * s, c * s, PX * s, a0, a1); cg.closePath(); cg.clip();
+          if (!hgt) { const v = tone[k]; cg.fillStyle = `rgb(${205 + v},${181 + v},${145 + v})`; cg.fillRect(0, 0, PX, PX); }
+          cg.translate(c * s, c * s); cg.rotate(bis - Math.PI / 2 + (k % 2 ? 0.06 : -0.06)); if (k % 2) cg.scale(-1, 1);   // grain along the wedge, book-matched
+          cg.globalCompositeOperation = hgt ? "source-over" : "soft-light"; cg.globalAlpha = hgt ? 0.22 : 0.85;
+          cg.drawImage(OAK, (k * 263) % 900, 0, 1100, 2048, -550 * s, -40 * s, 1100 * s, 2048 * s);
+          cg.restore(); }
+      }
+      g.strokeStyle = "rgba(92,70,46,0.35)"; g.lineWidth = 1.2;                                       // veneer joints
+      for (let k = 0; k < N; k++) { const a = k * 2 * Math.PI / N; g.beginPath(); g.moveTo(c, c); g.lineTo(c + Math.cos(a) * c, c + Math.sin(a) * c); g.stroke(); }
+    });
+    h.strokeStyle = "rgb(150,150,150)"; h.lineWidth = 1;
+    for (let k = 0; k < N; k++) { const a = k * 2 * Math.PI / N; h.beginPath(); h.moveTo(512, 512); h.lineTo(512 + Math.cos(a) * 512, 512 + Math.sin(a) * 512); h.stroke(); }
+    SUNR = { t, n: heightToNormal(hc, 1.6) }; }
+  return SUNR;
+}
+// owner 2026-12-13 ("more realistic"): velvet pile — fine short fibres leaning one way + crushed-pile patches, as a relief (normal) map,
+// plus a separate soft light/dark "crush" map; used on the sofa (box-projected, see fabricOn), the velvet chairs and the bed
+let FAB = null;
+function fabTex() {
+  if (!FAB) { let sd = 7717; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, W = 512;
+    const hc = document.createElement("canvas"); hc.width = hc.height = W; const h = hc.getContext("2d");
+    h.fillStyle = "rgb(128,128,128)"; h.fillRect(0, 0, W, W);
+    for (let i = 0; i < 26; i++) { const x = r() * W, y = r() * W, rad = 30 + r() * 90, up = r() > 0.5;      // crushed patches (soft relief)
+      const gr = h.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, up ? "rgba(170,170,170,0.5)" : "rgba(90,90,90,0.5)"); gr.addColorStop(1, "rgba(128,128,128,0)");
+      h.fillStyle = gr; [-W, 0, W].forEach(ox => [-W, 0, W].forEach(oy => h.fillRect(x + ox - rad, y + oy - rad, 2 * rad, 2 * rad))); }
+    for (let i = 0; i < 26000; i++) { const x = r() * W, y = r() * W, v = r() > 0.5 ? 200 : 60, a = 0.25 + r() * 0.3, l = 1 + r() * 3;   // fibres
+      h.strokeStyle = `rgba(${v},${v},${v},${a.toFixed(2)})`; h.lineWidth = 0.8; h.beginPath(); h.moveTo(x, y); h.lineTo(x + l * 0.35, y + l); h.stroke(); }
+    const c = dataTex(W, W, (g) => { g.fillStyle = "rgb(128,128,128)"; g.fillRect(0, 0, W, W);
+      for (let i = 0; i < 70; i++) { const x = r() * W, y = r() * W, rad = 20 + r() * 110, lt = r() > 0.5;
+        const gr = g.createRadialGradient(x, y, 0, x, y, rad); gr.addColorStop(0, lt ? "rgba(255,255,255,0.22)" : "rgba(0,0,0,0.22)"); gr.addColorStop(1, "rgba(128,128,128,0)");
+        g.fillStyle = gr; [-W, 0, W].forEach(ox => [-W, 0, W].forEach(oy => g.fillRect(x + ox - rad, y + oy - rad, 2 * rad, 2 * rad))); } });
+    FAB = { n: heightToNormal(hc, 2.4), c }; }
+  return FAB;
+}
+// the sofa comes from Blender with baked-shading UVs, so the fabric is laid with its own box-projected UVs ("fuv", metres) in the shader
+function fabricOn(m) {
+  const F = fabTex(); m.extensions = { derivatives: true }; m.userData.fab = 1;
+  m.onBeforeCompile = sh => { sh.uniforms.fabN = { value: F.n }; sh.uniforms.fabC = { value: F.c };
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 fuv;\nvarying vec2 vFuv;")
+      .replace("#include <uv_vertex>", "#include <uv_vertex>\nvFuv = fuv;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D fabN;\nuniform sampler2D fabC;\nvarying vec2 vFuv;")
+      .replace("#include <map_fragment>", "#include <map_fragment>\n{ float cr = texture2D(fabC, vFuv * 1.7).r; diffuseColor.rgb *= 0.84 + 0.32 * cr; }")
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+{ vec3 mN = texture2D(fabN, vFuv * 4.0).xyz * 2.0 - 1.0; mN.xy *= 0.7;
+  vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 st0 = dFdx(vFuv), st1 = dFdy(vFuv);
+  vec3 N0 = normal, q1p = cross(q1, N0), q0p = cross(N0, q0);
+  vec3 T0 = q1p * st0.x + q0p * st1.x, B0 = q1p * st0.y + q0p * st1.y;
+  float dt = max(dot(T0, T0), dot(B0, B0)), sc = dt == 0.0 ? 0.0 : inversesqrt(dt);
+  normal = normalize(T0 * (mN.x * sc) + B0 * (mN.y * sc) + N0 * mN.z); }`); };
+  m.customProgramCacheKey = () => "fabric1"; return m;
+}
 // owner 2026-12-11: the bed in emerald velvet — crushed-pile texture (lighter / darker patches, fine fibres) + sheen → covers 0.5 × 0.5 m
-let VEL_T = null;
-function velvetMat(w, h) {
-  if (!VEL_T) { let sd = 2024; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-    VEL_T = canvasTex(256, 256, (g, W, H) => {
-      g.fillStyle = "#0f5640"; g.fillRect(0, 0, W, H);
+// owner 2026-12-13 (photo): ivory high-low carved rug — short raised blocks of random length in rows (≈ 4 cm), cut lower pile in the
+// gaps, fine tufts everywhere; colour map with soft shading in the carved grooves + a strong relief (normal) map; texture = 1 × 1 m
+let RUG = null;
+function rugMat() {
+  if (!RUG) { let sd = 99173; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647, W = 1024, ROW = 40;
+    const hc = document.createElement("canvas"); hc.width = hc.height = W; const h = hc.getContext("2d");
+    h.fillStyle = "rgb(70,70,70)"; h.fillRect(0, 0, W, W);                                   // low cut pile
+    const blocks = [];
+    for (let y = 0; y < W; y += ROW) { let x = -r() * 120;
+      while (x < W) { const L = 40 + r() * 130, gap = 5 + r() * 14; if (r() < 0.78) blocks.push([x, y + 2 + r() * 4, L, ROW - 5 - r() * 9]); x += L + gap; } }
+    const rr = (g, x, y, w, hh, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + hh, rad); g.arcTo(x + w, y + hh, x, y + hh, rad); g.arcTo(x, y + hh, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
+    blocks.forEach(([x, y, L, H]) => { const v = 190 + r() * 50 | 0;
+      [-W, 0, W].forEach(ox => [-W, 0, W].forEach(oy => { const gr = h.createLinearGradient(0, y + oy, 0, y + oy + H);
+        gr.addColorStop(0, `rgb(${v - 40},${v - 40},${v - 40})`); gr.addColorStop(0.25, `rgb(${v},${v},${v})`); gr.addColorStop(0.8, `rgb(${v},${v},${v})`); gr.addColorStop(1, `rgb(${v - 50},${v - 50},${v - 50})`);
+        h.fillStyle = gr; rr(h, x + ox, y + oy, L, H, 8); h.fill(); })); });
+    { const tc = document.createElement("canvas"); tc.width = tc.height = W; const tg = tc.getContext("2d");   // soft, fluffy block edges
+      [-W, 0, W].forEach(ox => [-W, 0, W].forEach(oy => tg.drawImage(hc, ox, oy))); h.filter = "blur(3px)"; h.drawImage(tc, 0, 0); h.filter = "none"; }
+    for (let i = 0; i < 160000; i++) { const v = r() > 0.5 ? 255 : 0; h.fillStyle = `rgba(${v},${v},${v},0.08)`; h.fillRect(r() * W, r() * W, 2 + r() * 2, 2 + r() * 2); }   // tufts
+    const hd = h.getImageData(0, 0, W, W).data;
+    const map = canvasTex(W, W, (g) => { const img = g.createImageData(W, W), d = img.data;
+      for (let i = 0; i < W * W; i++) { const t = hd[i * 4] / 255, k = 0.86 + 0.14 * t;          // grooves a little deeper in tone
+        d[i * 4] = 238 * k; d[i * 4 + 1] = 231 * k; d[i * 4 + 2] = 218 * k; d[i * 4 + 3] = 255; }
+      g.putImageData(img, 0, 0); });
+    RUG = { map, n: heightToNormal(hc, 4) }; }
+  const m = new THREE.MeshPhysicalMaterial({ map: RUG.map, normalMap: RUG.n, normalScale: new THREE.Vector2(1, 1), roughness: 1, metalness: 0 });
+  m.sheen = lin(0xfff6ea); return m;
+}
+// owner 2026-12-13: a second colour — cocoa / milk-chocolate velvet for the bed frame + headboard (bedding stays emerald)
+let VEL_T = null; const VEL_TS = {};
+const VELPAL = {
+  emerald: { base: "#0f5640", lt: "rgba(74,160,124,0.11)", dk: "rgba(3,32,22,0.13)", fl: "rgba(96,176,140,0.10)", fd: "rgba(0,22,15,0.16)", sheen: 0x6fd6a6 },
+  cocoa:   { base: "#8a6550", lt: "rgba(196,160,132,0.12)", dk: "rgba(60,38,26,0.14)", fl: "rgba(206,172,146,0.10)", fd: "rgba(52,32,22,0.16)", sheen: 0xe2c2a8 },
+};
+function velvetMat(w, h, col = "emerald") {
+  const P = VELPAL[col] || VELPAL.emerald;
+  if (!VEL_TS[col]) { let sd = 2024; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    VEL_TS[col] = canvasTex(256, 256, (g, W, H) => {
+      g.fillStyle = P.base; g.fillRect(0, 0, W, H);
       for (let i = 0; i < 90; i++) { const x = r() * W, y = r() * H, rad = 8 + r() * 36, lt = r() > 0.5;
         const gr = g.createRadialGradient(x, y, 0, x, y, rad);
-        gr.addColorStop(0, lt ? "rgba(74,160,124,0.26)" : "rgba(3,32,22,0.32)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr;
+        gr.addColorStop(0, lt ? P.lt : P.dk); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr;   // owner 2026-12-13: calmer patches (was camouflage-like)
         [-W, 0, W].forEach(ox => [-H, 0, H].forEach(oy => g.fillRect(x + ox - rad, y + oy - rad, rad * 2, rad * 2))); }
-      for (let i = 0; i < 7000; i++) { g.fillStyle = r() > 0.5 ? "rgba(96,176,140,0.10)" : "rgba(0,22,15,0.16)"; g.fillRect(r() * W, r() * H, 1, 1 + r() * 3); }
-    }); }
-  const t = VEL_T.clone(); t.needsUpdate = true; t.repeat.set(w / 0.5, h / 0.5);
-  const m = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.9, metalness: 0 }); m.sheen = lin(0x6fd6a6); return m;
+      for (let i = 0; i < 7000; i++) { g.fillStyle = r() > 0.5 ? P.fl : P.fd; g.fillRect(r() * W, r() * H, 1, 1 + r() * 3); }
+    });
+    if (col === "emerald") VEL_T = VEL_TS[col]; }
+  const t = VEL_TS[col].clone(); t.needsUpdate = true; t.repeat.set(w / 0.5, h / 0.5);
+  const m = new THREE.MeshPhysicalMaterial({ map: t, roughness: 0.9, metalness: 0, normalMap: fabTex().n, normalScale: new THREE.Vector2(0.6, 0.6) });
+  m.sheen = lin(P.sheen); return m;
 }
 const brass     = () => new THREE.MeshStandardMaterial({color: lin(0xc9a465), metalness: 1, roughness: 0.32});
 const ceramic   = () => new THREE.MeshPhysicalMaterial({color: lin(0xf7f5f0), roughness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.06});
@@ -1415,7 +1513,7 @@ function applyBake() {
     box.setFromObject(o); box.getCenter(ctr);
     if (ctr.x > BAKE_BOX.x0 && ctr.x < BAKE_BOX.x1 && ctr.z > BAKE_BOX.y0 && ctr.z < BAKE_BOX.y1) {
       const probe = BAKED.probes[roomOf(ctr.x, ctr.z)];
-      const fix = m => { const c = m.clone(); c.envMap = probe;
+      const fix = m => { const c = m.clone(); c.envMap = probe; if (m.userData.fab) fabricOn(c);
         if (c.metalness === 1 && c.roughness < 0.1) c.envMapIntensity = 1.0; return c; };   // mirror
       o.material = Array.isArray(o.material) ? o.material.map(fix) : fix(o.material);       // e.g. glass top: face + edge
     }
@@ -1423,7 +1521,7 @@ function applyBake() {
 }
 let BAKE_ENV = 0.55;
 let BAKE_INTENSITY = 1.25 / Math.PI;         // set from lightmap.json (three.js multiplies lightmaps by π)
-const BAKE_VER = "2026-12-13a";                 // bump after each re-bake so browsers fetch the new files
+const BAKE_VER = "2026-12-13b";                 // bump after each re-bake so browsers fetch the new files
 
 /* ---- export for Blender: open plan3d.html?export-bake locally with `python3 bake/receive_export.py` running ----
    Exports every bake candidate in world coordinates as b0..bN (same order applyBake uses), plain colours only
@@ -1478,8 +1576,60 @@ function loadSofa() {
       const m = new THREE.MeshPhysicalMaterial({ map: src.map, roughness: nm === "wood" ? 0.45 : 0.88, metalness: 0 });
       m.name = nm; o.material = m;
     });
+    sofaSoften(g.scene);
     SOFA_GLB = g.scene; SOFA_STATE = "ok"; build();
   }, undefined, () => { SOFA_STATE = "fail"; });
+}
+// owner 2026-12-13 ("more realistic"): the Blender sofa is very clean — softened here once after loading:
+// · scatter cushions: each pillow's thickness tapers to its seamed edge with pinched corners (stuffed-pillow shape);
+// · all fabric: gentle rumples (two octaves of smooth noise, ≈ 5 + 2 mm along the surface normal);
+// · box-projected fabric UVs ("fuv", metres) for the velvet pile + crush in fabricOn.
+function sofaSoften(root) {
+  root.updateMatrixWorld(true);
+  const hsh = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+  const vn = (x, y, z) => { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), fx = x - X, fy = y - Y, fz = z - Z;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), w = fz * fz * (3 - 2 * fz), L = (a, b, t) => a + (b - a) * t;
+    const c = (i, j, k) => hsh(X + i, Y + j, Z + k);
+    return L(L(L(c(0, 0, 0), c(1, 0, 0), u), L(c(0, 1, 0), c(1, 1, 0), u), v), L(L(c(0, 0, 1), c(1, 0, 1), u), L(c(0, 1, 1), c(1, 1, 1), u), v), w) * 2 - 1; };
+  root.traverse(o => {
+    if (!o.isMesh || !/^fabric/.test(o.material.name)) return;
+    const geo = o.geometry, pa = geo.attributes.position, n = pa.count, M = o.matrixWorld, Mi = new THREE.Matrix4().copy(M).invert();
+    const P = [], v3 = new THREE.Vector3();
+    for (let i = 0; i < n; i++) P.push(v3.fromBufferAttribute(pa, i).applyMatrix4(M).clone());
+    // smooth normals per position (the mesh is split at hard edges / UV seams; displacing along split normals would crack it)
+    const key = p => Math.round(p.x * 2e4) + "," + Math.round(p.y * 2e4) + "," + Math.round(p.z * 2e4), acc = new Map();
+    geo.computeVertexNormals(); const na = geo.attributes.normal, nm = new THREE.Matrix3().getNormalMatrix(M);
+    for (let i = 0; i < n; i++) { const k = key(P[i]), nv = v3.fromBufferAttribute(na, i).applyMatrix3(nm).normalize();
+      acc.set(k, (acc.get(k) || new THREE.Vector3()).add(nv)); }
+    const SN = P.map(p => acc.get(key(p)).clone().normalize());
+    if (/cushion/.test(o.material.name)) {                     // pillows: split into separate pillows along the longest axis
+      const bb = new THREE.Box3().setFromPoints(P), sz = bb.getSize(new THREE.Vector3()), ax = sz.x >= sz.y && sz.x >= sz.z ? "x" : sz.y >= sz.z ? "y" : "z";
+      const order = P.map((p, i) => i).sort((a, b) => P[a][ax] - P[b][ax]), groups = [[order[0]]];   // a new pillow at each gap > 15 cm
+      for (let j = 1; j < order.length; j++) { if (P[order[j]][ax] - P[order[j - 1]][ax] > 0.15) groups.push([]); groups[groups.length - 1].push(order[j]); }
+      groups.forEach(ix => {
+        const c = new THREE.Vector3(); ix.forEach(i => c.add(P[i])); c.multiplyScalar(1 / ix.length);
+        const C = [0, 0, 0, 0, 0, 0, 0, 0, 0]; ix.forEach(i => { const d = [P[i].x - c.x, P[i].y - c.y, P[i].z - c.z];
+          for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) C[a * 3 + b] += d[a] * d[b]; });
+        const mul = v => new THREE.Vector3(C[0] * v.x + C[1] * v.y + C[2] * v.z, C[3] * v.x + C[4] * v.y + C[5] * v.z, C[6] * v.x + C[7] * v.y + C[8] * v.z);
+        let e1 = new THREE.Vector3(1, 0.3, 0.2).normalize(); for (let t = 0; t < 40; t++) e1 = mul(e1).normalize();
+        let e2 = new THREE.Vector3(0.2, 1, 0.3); for (let t = 0; t < 40; t++) { e2.sub(e1.clone().multiplyScalar(e2.dot(e1))); e2 = mul(e2).normalize(); }
+        e2.sub(e1.clone().multiplyScalar(e2.dot(e1))).normalize(); const e3 = new THREE.Vector3().crossVectors(e1, e2);
+        let h1 = 0, h2 = 0; ix.forEach(i => { const d = P[i].clone().sub(c); h1 = Math.max(h1, Math.abs(d.dot(e1))); h2 = Math.max(h2, Math.abs(d.dot(e2))); });
+        ix.forEach(i => { const d = P[i].clone().sub(c), u = d.dot(e1) / h1, v = d.dot(e2) / h2, s = d.dot(e3);
+          const f = Math.max(0, (1 - u * u) * (1 - v * v)), k = 0.22 + 1.0 * Math.sqrt(f);     // thin seam at the edge, fuller middle
+          const pu = 1 - 0.09 * (1 - Math.min(1, v * v)), pv = 1 - 0.11 * (1 - Math.min(1, u * u));   // edges drawn in between the corners → pointy corners
+          P[i].copy(c).addScaledVector(e1, d.dot(e1) * pu).addScaledVector(e2, d.dot(e2) * pv).addScaledVector(e3, s * k * 1.12); });
+      });
+    }
+    const amp = /cushion/.test(o.material.name) ? 0.6 : 1;
+    P.forEach((p, i) => { const d = (vn(p.x / 0.16, p.y / 0.16, p.z / 0.16) * 0.005 + vn(p.x / 0.07 + 9, p.y / 0.07, p.z / 0.07) * 0.002) * amp;
+      p.addScaledVector(SN[i], d); });
+    const fuv = new Float32Array(n * 2);
+    P.forEach((p, i) => { const s = SN[i], ax = Math.abs(s.x), ay = Math.abs(s.y), az = Math.abs(s.z);
+      const [a, b] = ax >= ay && ax >= az ? [p.z, p.y] : ay >= az ? [p.x, p.z] : [p.x, p.y]; fuv[2 * i] = a; fuv[2 * i + 1] = b;
+      v3.copy(p).applyMatrix4(Mi); pa.setXYZ(i, v3.x, v3.y, v3.z); });
+    pa.needsUpdate = true; geo.setAttribute("fuv", new THREE.BufferAttribute(fuv, 2)); geo.computeVertexNormals(); geo.computeBoundingBox(); geo.computeBoundingSphere();
+  });
 }
 // Organic coffee table (owner photo ref): 127 × 91 cm, 40 cm high; rounded-triangle glass top on two sculpted walnut pieces
 function coffeeTable(cx, cy) {
@@ -1565,7 +1715,7 @@ function addFurniture() {
     const role = { fabric_body: ["body", "sb", "sofa 220 — " + nmz + " velvet, tufted back"],
                    fabric_cushion_a: ["a", "sa", "cushions (pair) — velvet"], fabric_cushion_b: ["b", "sbb", "cushion (middle) — velvet"] };
     g.traverse(o => { if (o.isMesh) { const m = o.material.clone(), r = role[m.name];
-      if (r) { m.color = lin(pal[r[0]]).multiplyScalar(2); m.sheen = lin(pal[r[1]]); m.sheenRoughness = 0.5; }   // baked grey 0.5 × 2 × colour
+      if (r) { m.color = lin(pal[r[0]]).multiplyScalar(2); m.sheen = lin(pal[r[1]]); m.sheenRoughness = 0.5; if (S) fabricOn(m); }   // baked grey 0.5 × 2 × colour
       o.material = m; o.userData.label = r ? r[2] : "sofa leg (walnut)"; pickables.push(o); } });
     // owner 2026-12-11: legs 20 % longer — each leg stretched down from its top, the rest of the sofa lifted by the difference
     const legs = []; g.traverse(o => { if (o.isMesh && o.material.name === "wood") legs.push(o); });
@@ -1594,16 +1744,21 @@ function addFurniture() {
     const x0 = 3.85, yc = 1.55, W = 1.60, Lb = 2.0;           // 15 cm towards the north wall (owner)
     const wood = S ? tmat(WOODKEY, Lb, 0.3) : mat(C.wood);
     // owner 2026-12-11: bed + headboard upholstered in emerald velvet (textured, with sheen); headboard channel-tufted
-    const HB = W + 0.12, vel = S ? velvetMat(Lb, 0.3) : mat(0x175c46, {roughness: 0.9});
+    // owner 2026-12-13: frame + headboard in cocoa / milk-chocolate velvet; the bedding stays emerald; a cream carved rug underneath
+    const HB = W + 0.12, vel = S ? velvetMat(Lb, 0.3, "cocoa") : mat(0x8a6550, {roughness: 0.9});
     box(x0 + 0.10, yc - W / 2 + 0.05, Lb - 0.1, W - 0.1, 0, 0.10, mat(0x2b2620), null);              // recessed plinth
-    box(x0 + 0.06, yc - W / 2 - 0.04, Lb + 0.06, W + 0.08, 0.10, 0.30, vel, "double bed 160×200 — upholstered, emerald velvet");
-    const hv = S ? velvetMat(HB, 1.05) : vel, nC = 9, cw = HB / nC;
-    box(x0, yc - HB / 2, 0.045, HB, 0.10, 1.15, hv, "upholstered headboard — emerald velvet, channel-tufted");
-    const cv = S ? velvetMat(cw * 1.6, 1.03) : vel;
+    box(x0 + 0.06, yc - W / 2 - 0.04, Lb + 0.06, W + 0.08, 0.10, 0.30, vel, "double bed 160×200 — upholstered, cocoa velvet", S ? {round: 0.015} : undefined);
+    const hv = S ? velvetMat(HB, 1.05, "cocoa") : vel, nC = 9, cw = HB / nC;
+    box(x0, yc - HB / 2, 0.045, HB, 0.10, 1.15, hv, "upholstered headboard — cocoa velvet, channel-tufted");
+    const cv = S ? velvetMat(cw * 1.6, 1.03, "cocoa") : vel;
     for (let i = 0; i < nC; i++) {                        // the padded channels
       const ch = new THREE.Mesh(new THREE.CylinderGeometry(cw / 2 - 0.004, cw / 2 - 0.004, 1.03, 20, 1, false, 0, Math.PI), cv);
       ch.scale.x = 0.5; ch.position.set(x0 + 0.045, 0.10 + 1.03 / 2, yc - HB / 2 + cw * (i + 0.5)); world.add(ch);
-      ch.userData.label = "upholstered headboard — emerald velvet, channel-tufted"; pickables.push(ch); }
+      ch.userData.label = "upholstered headboard — cocoa velvet, channel-tufted"; pickables.push(ch); }
+    // rug (owner photo 2026-12-13): ivory high-low pile carved in short irregular blocks (rows of "bricks"), 200 × 250, 2.2 cm thick,
+    // laid across the room under the lower two thirds of the bed (in front of the night stands), out past the sides and the foot
+    { const R = S ? rugMat() : mat(0xe8e1d4, {roughness: 1});
+      box(4.36, 0.30, 2.00, 2.50, 0, 0.022, R, "rug 200 × 250 — ivory high-low carved pile", S ? {round: 0.009, uv: [1, 1]} : undefined); }
     const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, HB, 20), hv); roll.rotation.x = Math.PI / 2;
     roll.position.set(x0 + 0.035, 1.14, yc); world.add(roll);
     box(x0 + 0.08, yc - W / 2, Lb, W, 0.30, 0.52, mat(0xf4f2ee, {roughness: 0.9}), "mattress");
@@ -1852,8 +2007,9 @@ function addKitchen(WH) {
     geo.setIndex(I); geo.addGroup(0, nOT, 0); geo.addGroup(nOT, I.length - nOT, 1); geo.computeVertexNormals();
     const side = m => { const c = m.clone(); c.side = THREE.DoubleSide; if (m.map) { c.map = m.map; } return c; };
     const shell = new THREE.Mesh(geo, [side(vel), side(quilt)]); world.add(shell); shell.userData.label = lab; pickables.push(shell);
-    box(-0.225, -0.20, 0.45, 0.42, zb, SZ - 0.05, velB, lab, {noEdges: true});                  // seat base (inside the arms)
-    box(-0.215, -0.21, 0.43, 0.40, SZ - 0.05, SZ + 0.015, velB, "chair seat cushion — emerald velvet", {noEdges: true});
+    // owner 2026-12-13 ("more realistic"): soft rounded seat base + cushion instead of sharp boxes
+    box(-0.225, -0.20, 0.45, 0.42, zb, SZ - 0.05, velB, lab, S ? {round: 0.012} : {noEdges: true});            // seat base (inside the arms)
+    box(-0.215, -0.21, 0.43, 0.40, SZ - 0.05, SZ + 0.015, velB, "chair seat cushion — emerald velvet", S ? {round: 0.026} : {noEdges: true});
     const legM = mat(0x18181a, {roughness: 0.4, metalness: 0.5});
     [[1, 1], [-1, 1], [1, -1], [-1, -1]].forEach(([sx, sy]) => {                                  // splayed, tapered steel legs
       const a = new THREE.Vector3(sx * 0.17, zb, sy * 0.14), b = new THREE.Vector3(sx * 0.245, 0, sy * 0.225 + (sy > 0 ? 0.03 : 0)), d = b.clone().sub(a);
@@ -1892,15 +2048,26 @@ function addKitchen(WH) {
         world.add(m); m.userData.label = "table leg — black steel, crossed"; pickables.push(m); });
       box(cx - 0.16, cy - 0.20, 0.32, 0.40, ZT - 0.05, ZT - 0.03, 0x232426, null);             // mounting plate
     } else if (kind === "round") {                 // owner 2026-12-11 (ref. picture): round Ø100, same centre, walnut sunburst top, black tulip base
-      const cx = XW + ID / 2, cy = IY0 + IL / 2, R = 0.50, blk = mat(0x1b1b1c, {roughness: 0.45});
+      const cx = XW + ID / 2, cy = IY0 + IL / 2, R = 0.50;
+      // owner 2026-12-13 ("more realistic"): satin black powder coat (soft clear-coat sheen), smooth turned profile
+      const blk = S ? new THREE.MeshPhysicalMaterial({ color: lin(0x1b1b1c), roughness: 0.55, clearcoat: 0.35, clearcoatRoughness: 0.45 }) : mat(0x1b1b1c, {roughness: 0.45});
       // owner 2026-12-12: "Table top" menu — white-oak sunburst, or the same top as the kitchen worktops
+      // owner 2026-12-13: top with a 4 mm rounded edge (extruded disc); oak = real-grain sunburst (sunburstReal), oiled satin + relief
       const stoneT = TTOP === "stone", edge = stoneT ? mat(TOPw(3.1, 0.03)) : S ? tmat("wood_whiteoak", 3.1, 0.03) : mat(0xcbb593);
-      const topM = stoneT ? mat(TOPw(1.0, 1.0)) : new THREE.MeshStandardMaterial({ map: sunburstTex(), roughness: 0.45 });
-      const tp = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.03, 72), [edge, topM, edge]);
-      tp.position.set(cx, ZT - 0.015, cy); world.add(tp); tp.userData.label = stoneT ? "round table Ø100 — same top as the kitchen worktops" : "round table Ø100 — white-oak sunburst veneer top"; pickables.push(tp);
-      const prof = [[0, 0], [0.24, 0], [0.25, 0.008], [0.23, 0.022], [0.09, 0.045], [0.055, 0.12], [0.045, 0.40], [0.055, 0.70], [0.10, ZT - 0.05], [0.13, ZT - 0.03], [0, ZT - 0.03]]
+      let topM; const SR = !stoneT && S ? sunburstReal() : null;
+      if (stoneT) topM = mat(TOPw(1.0, 1.0));
+      else if (SR) { const t = SR.t.clone(), nt = SR.n.clone(); [t, nt].forEach(x => { x.needsUpdate = true; x.offset.set(0.5, 0.5); });
+        topM = new THREE.MeshPhysicalMaterial({ map: t, normalMap: nt, normalScale: new THREE.Vector2(0.5, 0.5), roughness: 0.42, clearcoat: 0.25, clearcoatRoughness: 0.35 });
+        const e = edge.clone(); e.roughness = 0.42; e.clearcoat = 0.25; }
+      else { const t = sunburstTex().clone(); t.needsUpdate = true; t.offset.set(0.5, 0.5); topM = new THREE.MeshStandardMaterial({ map: t, roughness: 0.45 }); }
+      const RB = 0.004, disc = new THREE.Shape(); disc.absarc(0, 0, R - RB, 0, Math.PI * 2, false);
+      const tg = new THREE.ExtrudeGeometry(disc, { depth: 0.03 - 2 * RB, bevelEnabled: true, bevelThickness: RB, bevelSize: RB, bevelSegments: 3, curveSegments: 96 });
+      tg.rotateX(-Math.PI / 2);                                       // disc in plan, thickness up
+      const tp = new THREE.Mesh(tg, [topM, edge]);
+      tp.position.set(cx, ZT - 0.03 + RB, cy); world.add(tp); tp.userData.label = stoneT ? "round table Ø100 — same top as the kitchen worktops" : "round table Ø100 — white-oak sunburst veneer top"; pickables.push(tp);
+      const prof = [[0, 0], [0.24, 0], [0.252, 0.004], [0.25, 0.012], [0.23, 0.022], [0.16, 0.032], [0.09, 0.045], [0.065, 0.08], [0.055, 0.12], [0.047, 0.25], [0.045, 0.40], [0.048, 0.55], [0.058, 0.68], [0.075, ZT - 0.08], [0.10, ZT - 0.05], [0.125, ZT - 0.037], [0.13, ZT - 0.03], [0, ZT - 0.03]]
         .map(([r_, z]) => new THREE.Vector2(r_, z));
-      const base = new THREE.Mesh(new THREE.LatheGeometry(prof, 48), blk); base.position.set(cx, 0, cy); world.add(base);
+      const base = new THREE.Mesh(new THREE.LatheGeometry(prof, 96), blk); base.position.set(cx, 0, cy); world.add(base);
       base.userData.label = "tulip base — black"; pickables.push(base);
     } else if (kind === "block") {
       box(XW, IY0, ID, IL, ZT - 0.04, ZT, S ? tmat("wood_oak", ID, IL) : C.wood, lab + " — oak top");
@@ -2708,8 +2875,9 @@ document.getElementById("lighting").onchange = e => {
 };
 { const ff = document.getElementById("flatfloor");
   Object.entries(FLATFLOORS).filter(([k]) => !FLOOR_HIDE.includes(k)).forEach(([k, c]) => { const o = document.createElement("option"); o.value = k; o.textContent = c.name; ff.appendChild(o); });
-  ff.value = "etaupe90";                                            // owner 2026-12-11: turned dark-taupe herringbone is the default (saved choice reset once)
-  try { if (localStorage.getItem("flat60-fdef90") !== "1") { localStorage.removeItem("flat60-flatfloor"); localStorage.setItem("flat60-fdef90", "1"); } } catch (e) {}
+  ff.value = "etaupe90l";                                           // owner 2026-12-11: turned dark-taupe herringbone is the default (saved choice reset once)
+  // owner 2026-12-13: baked with the turned dark taupe, 15 % lighter → that is the default now (saved choice reset once more)
+  try { if (localStorage.getItem("flat60-fdef90l") !== "1") { localStorage.removeItem("flat60-flatfloor"); localStorage.setItem("flat60-fdef90", "1"); localStorage.setItem("flat60-fdef90l", "1"); } } catch (e) {}
   try { if (localStorage.getItem("flat60-flatfloor") === "wr49801") localStorage.setItem("flat60-flatfloor", "galtymore"); } catch (e) {}   // owner 2026-12-13: Domoletti removed, Moduleo instead
   try { const v = localStorage.getItem("flat60-flatfloor"); if (v && FLATFLOORS[v] && !FLOOR_HIDE.includes(v)) ff.value = v; } catch (e) {}
   FLATFLOOR = ff.value;
