@@ -802,6 +802,10 @@ const FLATFLOORS = {
   etaupe90: { name: "Herringbone oak — dark taupe, brushed, 15 × 60 — turned 90°", same: "etaupe", turn: Math.PI / 2 },
   // owner 2026-12-12: the same turned floor, 15 % lighter (texture tint 0xc4 × 1.15 ≈ 0xe1)
   etaupe90l: { name: "Herringbone oak — dark taupe, brushed, 15 × 60 — turned 90°, 15 % lighter", same: "etaupe", turn: Math.PI / 2, tint: 0xe1e1e1 },
+  // owner 2026-12-13: Domoletti Herringbone WR49801 (Senukai), SPC vinyl 730 × 146 mm (1 : 5), muted greige-brown oak,
+  // matt, low-contrast fine grain, a few small dark knots; product photo average ≈ rgb(139,116,85)
+  wr49801: { name: "Herringbone vinyl — Domoletti WR49801, greige oak, 73 × 14.6 (Senukai)", plank: 0.146, n: 5, base: [126, 116, 96], spread: 5,
+             grain: "86,78,64", light: "152,146,130", warm: "134,118,94", knot: "60,50,38", knots: 0.3, tint: 0xf4f4f4, joint: "rgba(52,40,28,0.30)" },
 };
 // owner 2026-12-12: kept for the textures they feed (parquet woods), but no longer offered in the Flat floor menu
 const FLOOR_HIDE = ["hlight", "vers_l", "vers_d", "diamond_r"];
@@ -836,7 +840,7 @@ const FLOOR_HIDE = ["hlight", "vers_l", "vers_d", "diamond_r"];
             g.fillStyle = `rgba(${c.knot},0.35)`; g.beginPath();
             g.ellipse(horiz ? X + kq : X + ko, horiz ? Y + ko : Y + kq, horiz ? r * 1.8 : r, horiz ? r : r * 1.8, 0, 0, Math.PI * 2); g.fill();
           }
-          g.strokeStyle = "rgba(30,22,16,0.35)"; g.lineWidth = 1.2; g.strokeRect(X + 0.5, Y + 0.5, w - 1, h - 1);   // joints
+          g.strokeStyle = c.joint || "rgba(30,22,16,0.35)"; g.lineWidth = 1.2; g.strokeRect(X + 0.5, Y + 0.5, w - 1, h - 1);   // joints
           g.restore();
           seed = sd;                                                             // same plank look on every wrapped copy
         }
@@ -850,7 +854,7 @@ const FLOOR_HIDE = ["hlight", "vers_l", "vers_d", "diamond_r"];
         plank(kk * Wp, (kk + 1) * Wp, Wp, N * Wp, false);
       }
     }) };
-    MATP_EXTRA["ff_" + k] = { roughness: 0.75, rot: Math.PI / 4, tint: 0xc4c4c4 };   // matt lacquer: less sky sheen
+    MATP_EXTRA["ff_" + k] = { roughness: 0.75, rot: Math.PI / 4, tint: c.tint || 0xc4c4c4 };   // matt lacquer: less sky sheen
   });
   Object.entries(FLATFLOORS).filter(([, c]) => c.same).forEach(([k, c]) => {   // same texture, laid in another direction
     TEX["ff_" + k] = TEX["ff_" + c.same];
@@ -1081,8 +1085,15 @@ function bathroomFinishes(WH) {
   // "Tiles around the room → Low band" (owner, 2026-11-28; only with Green walls → Around the bath): the small tiles
   // carry on around the rest of the room up to the 1.20 m band line (= 4 rows of 7.5×30, vanity top 0.88 + ~1 tile)
   const LB = !V && !N && LOWBAND;
+  if (N) {        // owner 2026-12-13: wood slats only as wide as the vanity, from its stone top (88 cm) up; big tiles around and below
+    const vb = (P.layouts.bathroom[document.getElementById("bath").value] || []).find(i => i.k === "basin"), vx1 = vb ? vb.x + vb.w + 0.005 : 4.775, VT = 0.88;
+    bigWall(3.85, 5.59 + o, vx1, 5.59 + o, 0, VT);                  // behind the vanity
+    walnutWall(3.85, 5.59 + o, vx1, 5.59 + o, VT, WH);              // slats: vanity width, sink top → ceiling
+    bigWall(vx1, 5.59 + o, 5.69, 5.59 + o, 0, WH);                  // towel-rail part of the wall
+  } else {
   (LB ? tileWall : vanity)(3.85, 5.59 + o, 5.69, 5.59 + o, 0, BAND);                // bedroom wall: vanity + towel rail part
-  (N ? walnutWall : vanity)(3.85, 5.59 + o, 5.69, 5.59 + o, BAND, WH);
+  vanity(3.85, 5.59 + o, 5.69, 5.59 + o, BAND, WH);
+  }
   bath(HEADTILES || LB ? tileWall : bigWall)(5.69, 5.59 + o, 6.49, 5.59 + o, 0, BAND);          // bath head end (comment #9): ends at the bath edge
   bath(HEADTILES && TILEFULL ? tileWall : bigWall)(5.69, 5.59 + o, 6.49, 5.59 + o, BAND, WH);
   const upper = bath(TILEFULL ? tileWall : bigWall);               // "Small tiles height": band or up to the ceiling
@@ -1251,7 +1262,7 @@ function applyBake() {
 }
 let BAKE_ENV = 0.55;
 let BAKE_INTENSITY = 1.25 / Math.PI;         // set from lightmap.json (three.js multiplies lightmaps by π)
-const BAKE_VER = "2026-12-12a";                 // bump after each re-bake so browsers fetch the new files
+const BAKE_VER = "2026-12-13a";                 // bump after each re-bake so browsers fetch the new files
 
 /* ---- export for Blender: open plan3d.html?export-bake locally with `python3 bake/receive_export.py` running ----
    Exports every bake candidate in world coordinates as b0..bN (same order applyBake uses), plain colours only
