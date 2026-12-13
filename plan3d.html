@@ -492,34 +492,33 @@ Object.entries(BIGTILES).forEach(([k, c]) => {
   [[0, 40], [1, 70], [2, 120], [3, 170], [4, 200]].forEach(([i, v]) => { g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 2;
     g.strokeRect(i, i, 1024 - 2 * i, 512 - 2 * i); });
   TEX.bigtileN = { u: 1.2, v: 0.6, t: heightToNormal(hc, 3) }; }
-// owner 2026-12-13: Cicogres QUARTZ 60 × 120 (Senukai), laid upright (120 vertical). Light warm-grey quartzite look from a CC0 scan
-// (ambientCG Travertine014, graded offline to the tile photo: mean rgb(167,161,154)); flaky streaks turned diagonal, each tile its own cut.
-// One texture = two tiles side by side (1.2 × 1.2 m), grout at the tile edges; until the photo loads the plain colour is shown.
-BIGTILES.quartz = { name: "Cicogres Quartz grey 60×120, upright (Senukai)", base: "#a7a19a", grout: "#bdb8b0", rough: 0.6 };
-{ const PX = 2048, cv = document.createElement("canvas"); cv.width = cv.height = PX; const g = cv.getContext("2d");
-  g.fillStyle = BIGTILES.quartz.base; g.fillRect(0, 0, PX, PX);
+// owner 2026-12-13: Cicogres QUARTZ 60 × 120 (Senukai), laid upright (120 vertical), the real tile: the shop's tile-face photo
+// (tex/quartz_photo.jpg, 3000 × 1658, the 120 × 60 face lying down) turned upright into each tile. One texture = 2 × 2 tiles
+// (1.2 wide × 2.4 tall); the four use the face turned 90° / 270° / mirrored, so neighbours differ, as when tiles are laid in
+// different directions. Grout at the tile edges; until the photo loads the plain colour is shown.
+BIGTILES.quartz = { name: "Cicogres Quartz grey 60×120, upright (Senukai, real photo)", base: "#a7a19a", grout: "#c4bfb7", rough: 0.6 };
+{ const PX = 1024, cv = document.createElement("canvas"); cv.width = PX; cv.height = 2 * PX; const g = cv.getContext("2d");
+  g.fillStyle = BIGTILES.quartz.base; g.fillRect(0, 0, PX, 2 * PX);
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.encoding = THREE.sRGBEncoding;
-  TEX.bigtile_quartz = { u: 1.2, v: 1.2, t };
-  const hc = document.createElement("canvas"); hc.width = hc.height = 1024; const h = hc.getContext("2d");   // grout relief, 2 upright tiles
-  h.fillStyle = "rgb(210,210,210)"; h.fillRect(0, 0, 1024, 1024);
-  [0, 512].forEach(x0 => [[0, 40], [1, 80], [2, 140], [3, 190]].forEach(([i, v]) => { h.strokeStyle = `rgb(${v},${v},${v})`; h.lineWidth = 1.5;
-    h.strokeRect(x0 + i, i, 512 - 2 * i, 1024 - 2 * i); }));
-  TEX.bigtileNv = { u: 1.2, v: 1.2, t: heightToNormal(hc, 3) };
+  TEX.bigtile_quartz = { u: 1.2, v: 2.4, t };
+  const hc = document.createElement("canvas"); hc.width = 512; hc.height = 1024; const h = hc.getContext("2d");   // grout relief, 2 × 2 upright tiles
+  h.fillStyle = "rgb(210,210,210)"; h.fillRect(0, 0, 512, 1024);
+  [[0, 0], [256, 0], [0, 512], [256, 512]].forEach(([x0, y0]) => [[0, 40], [1, 80], [2, 140], [3, 190]].forEach(([i, v]) => { h.strokeStyle = `rgb(${v},${v},${v})`; h.lineWidth = 1.5;
+    h.strokeRect(x0 + i, y0 + i, 256 - 2 * i, 512 - 2 * i); }));
+  TEX.bigtileNv = { u: 1.2, v: 2.4, t: heightToNormal(hc, 3) };
   // the bathroom's 2700 K bake turns grey stone brown (render 133,108,83 vs photo 167,161,154): partly cooled / lifted, as grey tile reads under warm light
   MATP_EXTRA.bigtile_quartz = { roughness: 0.6, normal: "bigtileNv", normalScale: 1, mul: [1.12, 1.22, 1.42] };
   const img = new Image();
   img.onload = () => {
-    const pat = g.createPattern(img, "repeat");
-    [0, PX / 2].forEach((x0, k) => { g.save(); g.beginPath(); g.rect(x0, 0, PX / 2, PX); g.clip();
-      // streaks rising to the right like the photo; seamless scan as a pattern, so any scale / angle covers the tile
-      pat.setTransform(new DOMMatrix().translate(x0 + (k ? 700 : 0), k ? 900 : 0).rotate(-55 + k * 7).scale(0.85, 0.55));
-      g.fillStyle = pat; g.fillRect(x0, 0, PX / 2, PX);
-      g.globalAlpha = 0.28; g.fillStyle = BIGTILES.quartz.base; g.fillRect(x0, 0, PX / 2, PX);   // calmer, finer like the porcelain print
-      g.restore(); });
-    g.strokeStyle = BIGTILES.quartz.grout; g.lineWidth = 3; [0, PX / 2, PX].forEach(x => { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, PX); g.stroke(); });
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(PX, 0); g.moveTo(0, PX); g.lineTo(PX, PX); g.stroke();
+    const TW = PX / 2, TH = PX;                                            // one tile: 512 × 1024 px (0.6 × 1.2 m)
+    [[0, 0, Math.PI / 2, 1], [TW, 0, -Math.PI / 2, 1], [0, TH, -Math.PI / 2, -1], [TW, TH, Math.PI / 2, -1]].forEach(([x0, y0, r, m]) => {
+      g.save(); g.beginPath(); g.rect(x0, y0, TW, TH); g.clip(); g.translate(x0 + TW / 2, y0 + TH / 2); g.rotate(r); g.scale(m, 1);
+      g.drawImage(img, -TH / 2, -TW / 2, TH, TW); g.restore(); });
+    g.strokeStyle = BIGTILES.quartz.grout; g.lineWidth = 2;
+    for (const x of [0, TW, PX]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 2 * PX); g.stroke(); }
+    for (const y of [0, TH, 2 * PX]) { g.beginPath(); g.moveTo(0, y); g.lineTo(PX, y); g.stroke(); }
     t.needsUpdate = true; if (typeof S !== "undefined" && S && world.children.length) build(); };
-  img.src = "tex/quartz_col.jpg"; }
+  img.src = "tex/quartz_photo.jpg"; }
 let BIGKEY = "bigtile_lavender";
 // Small vertical tile colourways (comments #5–#7: lighter, muted, variegated greens)
 const GREENS = {
@@ -865,10 +864,14 @@ const FLATFLOORS = {
   etaupe90: { name: "Herringbone oak — dark taupe, brushed, 15 × 60 — turned 90°", same: "etaupe", turn: Math.PI / 2 },
   // owner 2026-12-12: the same turned floor, 15 % lighter (texture tint 0xc4 × 1.15 ≈ 0xe1)
   etaupe90l: { name: "Herringbone oak — dark taupe, brushed, 15 × 60 — turned 90°, 15 % lighter", same: "etaupe", turn: Math.PI / 2, tint: 0xe1e1e1 },
-  // owner 2026-12-13: Domoletti Herringbone WR49801 (Senukai), SPC vinyl 730 × 146 mm (1 : 5), muted greige-brown oak,
-  // matt, low-contrast fine grain, a few small dark knots; product photo average ≈ rgb(139,116,85)
-  wr49801: { name: "Herringbone vinyl — Domoletti WR49801, greige oak, 73 × 14.6 (Senukai)", plank: 0.146, n: 5, base: [126, 116, 96], spread: 5,
-             grain: "86,78,64", light: "152,146,130", warm: "134,118,94", knot: "60,50,38", knots: 0.3, tint: 0xf4f4f4, joint: "rgba(52,40,28,0.30)" },
+  // owner 2026-12-13: Moduleo Roots Herringbone Galtymore Oak 86339 (Openini), vinyl 632 × 158 mm (1 : 4), light natural oak, 4-side bevel.
+  // Realistic: every plank is a real plank cut from the maker's top-down swatch (tex/moduleo_galtymore.jpg, 1280 px, planks at 45°;
+  // turned straight, the herringbone grid was fitted to the grain: plank 134.75 px = 158 mm). photoPlanks = [x, y, w, h, horizontal]
+  // in the straightened 1810 px swatch. Replaces Domoletti WR49801. Photo average rgb(194,172,138) → fallback colour while loading.
+  galtymore: { name: "Herringbone vinyl — Moduleo Roots Galtymore Oak 86339, 63.2 × 15.8 (Openini, real photo)", plank: 0.158, n: 4,
+             base: [194, 172, 138], spread: 4, grain: "150,124,90", light: "214,198,170", warm: "196,164,120", knot: "120,92,64", knots: 0.2,
+             tint: 0xe6e6e6, joint: "rgba(96,74,50,0.32)", photoSrc: "tex/moduleo_galtymore.jpg",
+             photoPlanks: [[947,317,135,539,0],[947,856,539,135,1],[812,451,135,539,0],[812,990,539,135,1],[677,586,135,539,0],[677,1125,539,135,1],[542,721,135,539,0],[542,1260,539,135,1]] },
 };
 // owner 2026-12-12: kept for the textures they feed (parquet woods), but no longer offered in the Flat floor menu
 const FLOOR_HIDE = ["hlight", "vers_l", "vers_d", "diamond_r"];
@@ -878,9 +881,15 @@ const FLOOR_HIDE = ["hlight", "vers_l", "vers_d", "diamond_r"];
 const OAK = new Image(); let OAK_OK = false, FF_CACHE = {};
 OAK.onload = () => { OAK_OK = true; FF_CACHE = {}; if (typeof S !== "undefined" && S && world.children.length) build(); };
 OAK.src = "tex/oak_grain.jpg";
+// floors with the maker's own swatch (c.photoSrc): load it, turn it straight (planks at 45° → axis-aligned) once, then rebuild
+Object.values(FLATFLOORS).filter(c => c.photoSrc).forEach(c => { const im = new Image();
+  im.onload = () => { const SZ = 1810, rc = document.createElement("canvas"); rc.width = rc.height = SZ; const g = rc.getContext("2d");
+    g.translate(SZ / 2, SZ / 2); g.rotate(Math.PI / 4); g.drawImage(im, -im.width / 2, -im.height / 2, 1280, 1280);
+    c.rc = rc; FF_CACHE = {}; if (typeof S !== "undefined" && S && world.children.length) build(); };
+  im.src = c.photoSrc; });
 { const keep = seed;
   const makeFloor = (k, c, idx) => { const sKeep = seed; seed = 4421 + idx * 7919;
-    const photo = OAK_OK, PX = photo ? 2048 : 1024;
+    const photo = OAK_OK || !!c.rc, PX = photo ? 2048 : 1024; let pi = 0;
     const N = c.n || 5, Wp = PX / (2 * N);                         // plank 1 × N; width in px (period = 2N plank widths)
     const per = 2 * N * (c.plank || 0.12);                               // repeat in metres
     const SPM = 2048, src = (c.plank || 0.12) * SPM, srcL = src * N;     // photo px per metre; plank size in photo px
@@ -890,10 +899,25 @@ OAK.src = "tex/oak_grain.jpg";
       g.fillStyle = `rgb(${c.base.join(",")})`; g.fillRect(0, 0, PX, PX);
       const plank = (x, y, w, h, horiz) => {
         const t = (rnd() - 0.5) * 2 * c.spread, col = c.base.map(v => Math.max(0, Math.min(255, v + t + (rnd() - 0.5) * 6)) | 0);
-        const sx = rnd() * (2048 - src), sy = rnd() * (2048 - srcL), flip = rnd() < 0.5;
+        const sx = rnd() * (2048 - src), sy = rnd() * (2048 - srcL), flip = rnd() < 0.5, myPi = pi++;
         for (const ox of [-PX, 0, PX]) for (const oy of [-PX, 0, PX]) {          // draw wrapped copies (seamless)
           const X = x + ox, Y = y + oy;
           if (X > PX || Y > PX || X + w < 0 || Y + h < 0) continue;
+          if (c.rc) {                                                            // a real plank from the maker's swatch
+            const P = c.photoPlanks, [px, py, pw, ph, phz] = P[myPi % P.length], turn = (myPi / P.length | 0) % 2 ? Math.PI : 0;
+            for (const [cg, hgt] of [[g, false], [hg, true]]) {
+              cg.save(); cg.beginPath(); cg.rect(X, Y, w, h); cg.clip(); cg.globalAlpha = hgt ? 0.12 : 1;
+              cg.translate(X + w / 2, Y + h / 2);
+              if (!!phz === !!horiz) { cg.rotate(turn); cg.drawImage(c.rc, px + 3, py + 3, pw - 6, ph - 6, -w / 2, -h / 2, w, h); }
+              else { cg.rotate(Math.PI / 2 + turn); cg.drawImage(c.rc, px + 3, py + 3, pw - 6, ph - 6, -h / 2, -w / 2, h, w); }
+              cg.restore();
+              if (hgt) { cg.save(); [[0.5, 70], [1.5, 125], [2.5, 170], [3.5, 190]].forEach(([i, v]) => { cg.strokeStyle = `rgb(${v},${v},${v})`; cg.lineWidth = 1; cg.strokeRect(X + i, Y + i, w - 2 * i, h - 2 * i); }); cg.restore(); }
+            }
+            g.save(); g.beginPath(); g.rect(X, Y, w, h); g.clip();
+            g.strokeStyle = c.joint; g.lineWidth = 2; g.strokeRect(X + 0.5, Y + 0.5, w - 1, h - 1);   // 4-side bevel reads as a soft dark line
+            g.restore();
+            continue;
+          }
           if (photo) {
             for (const [cg, hgt] of [[g, false], [hg, true]]) {
               cg.save(); cg.beginPath(); cg.rect(X, Y, w, h); cg.clip();
@@ -2686,6 +2710,7 @@ document.getElementById("lighting").onchange = e => {
   Object.entries(FLATFLOORS).filter(([k]) => !FLOOR_HIDE.includes(k)).forEach(([k, c]) => { const o = document.createElement("option"); o.value = k; o.textContent = c.name; ff.appendChild(o); });
   ff.value = "etaupe90";                                            // owner 2026-12-11: turned dark-taupe herringbone is the default (saved choice reset once)
   try { if (localStorage.getItem("flat60-fdef90") !== "1") { localStorage.removeItem("flat60-flatfloor"); localStorage.setItem("flat60-fdef90", "1"); } } catch (e) {}
+  try { if (localStorage.getItem("flat60-flatfloor") === "wr49801") localStorage.setItem("flat60-flatfloor", "galtymore"); } catch (e) {}   // owner 2026-12-13: Domoletti removed, Moduleo instead
   try { const v = localStorage.getItem("flat60-flatfloor"); if (v && FLATFLOORS[v] && !FLOOR_HIDE.includes(v)) ff.value = v; } catch (e) {}
   FLATFLOOR = ff.value;
   ff.onchange = () => { FLATFLOOR = ff.value; try { localStorage.setItem("flat60-flatfloor", ff.value); } catch (e) {} build(); }; }
