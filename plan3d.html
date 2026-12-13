@@ -492,6 +492,34 @@ Object.entries(BIGTILES).forEach(([k, c]) => {
   [[0, 40], [1, 70], [2, 120], [3, 170], [4, 200]].forEach(([i, v]) => { g.strokeStyle = `rgb(${v},${v},${v})`; g.lineWidth = 2;
     g.strokeRect(i, i, 1024 - 2 * i, 512 - 2 * i); });
   TEX.bigtileN = { u: 1.2, v: 0.6, t: heightToNormal(hc, 3) }; }
+// owner 2026-12-13: Cicogres QUARTZ 60 × 120 (Senukai), laid upright (120 vertical). Light warm-grey quartzite look from a CC0 scan
+// (ambientCG Travertine014, graded offline to the tile photo: mean rgb(167,161,154)); flaky streaks turned diagonal, each tile its own cut.
+// One texture = two tiles side by side (1.2 × 1.2 m), grout at the tile edges; until the photo loads the plain colour is shown.
+BIGTILES.quartz = { name: "Cicogres Quartz grey 60×120, upright (Senukai)", base: "#a7a19a", grout: "#bdb8b0", rough: 0.6 };
+{ const PX = 2048, cv = document.createElement("canvas"); cv.width = cv.height = PX; const g = cv.getContext("2d");
+  g.fillStyle = BIGTILES.quartz.base; g.fillRect(0, 0, PX, PX);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.encoding = THREE.sRGBEncoding;
+  TEX.bigtile_quartz = { u: 1.2, v: 1.2, t };
+  const hc = document.createElement("canvas"); hc.width = hc.height = 1024; const h = hc.getContext("2d");   // grout relief, 2 upright tiles
+  h.fillStyle = "rgb(210,210,210)"; h.fillRect(0, 0, 1024, 1024);
+  [0, 512].forEach(x0 => [[0, 40], [1, 80], [2, 140], [3, 190]].forEach(([i, v]) => { h.strokeStyle = `rgb(${v},${v},${v})`; h.lineWidth = 1.5;
+    h.strokeRect(x0 + i, i, 512 - 2 * i, 1024 - 2 * i); }));
+  TEX.bigtileNv = { u: 1.2, v: 1.2, t: heightToNormal(hc, 3) };
+  // the bathroom's 2700 K bake turns grey stone brown (render 133,108,83 vs photo 167,161,154): partly cooled / lifted, as grey tile reads under warm light
+  MATP_EXTRA.bigtile_quartz = { roughness: 0.6, normal: "bigtileNv", normalScale: 1, mul: [1.12, 1.22, 1.42] };
+  const img = new Image();
+  img.onload = () => {
+    const pat = g.createPattern(img, "repeat");
+    [0, PX / 2].forEach((x0, k) => { g.save(); g.beginPath(); g.rect(x0, 0, PX / 2, PX); g.clip();
+      // streaks rising to the right like the photo; seamless scan as a pattern, so any scale / angle covers the tile
+      pat.setTransform(new DOMMatrix().translate(x0 + (k ? 700 : 0), k ? 900 : 0).rotate(-55 + k * 7).scale(0.85, 0.55));
+      g.fillStyle = pat; g.fillRect(x0, 0, PX / 2, PX);
+      g.globalAlpha = 0.28; g.fillStyle = BIGTILES.quartz.base; g.fillRect(x0, 0, PX / 2, PX);   // calmer, finer like the porcelain print
+      g.restore(); });
+    g.strokeStyle = BIGTILES.quartz.grout; g.lineWidth = 3; [0, PX / 2, PX].forEach(x => { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, PX); g.stroke(); });
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(PX, 0); g.moveTo(0, PX); g.lineTo(PX, PX); g.stroke();
+    t.needsUpdate = true; if (typeof S !== "undefined" && S && world.children.length) build(); };
+  img.src = "tex/quartz_col.jpg"; }
 let BIGKEY = "bigtile_lavender";
 // Small vertical tile colourways (comments #5–#7: lighter, muted, variegated greens)
 const GREENS = {
@@ -1024,6 +1052,7 @@ function tmat(key, w, h) {
   const tile = tex => { const t = tex.clone(); t.needsUpdate = true; t.repeat.set(w / T.u, h / T.v); if (M.rot) t.rotation = M.rot; return t; };
   const o = { map: tile(T.t), roughness: M.roughness ?? 0.8, metalness: 0 };
   if (M.tint) o.color = lin(M.tint);                                   // darken a texture that the room light washes out
+  if (M.mul) o.color = new THREE.Color(...M.mul);                      // per-channel multiplier (may brighten / cool a texture under warm light)
   if (M.normal) { o.normalMap = tile(TEX[M.normal].t); o.normalScale = new THREE.Vector2(M.normalScale, M.normalScale); }
   if (M.rough) o.roughnessMap = tile(TEX[M.rough].t);                // per-tile gloss (zellige)
   return M.physical ? new THREE.MeshPhysicalMaterial(Object.assign(o, { clearcoat: M.clearcoat, clearcoatRoughness: M.clearcoatRoughness }))
@@ -2709,6 +2738,7 @@ document.getElementById("lighting").onchange = e => {
   tl.onchange = () => { sync(); try { localStorage.setItem("flat60-tilelayout", tl.value); } catch (e) {} build(); }; }
 { const bs = document.getElementById("bigtile");
   Object.entries(BIGTILES).forEach(([k, c]) => { const o = document.createElement("option"); o.value = k; o.textContent = c.name; bs.appendChild(o); });
+  try { if (localStorage.getItem("flat60-bqdef") !== "1") { localStorage.setItem("flat60-bigtile", "quartz"); localStorage.setItem("flat60-bqdef", "1"); } } catch (e) {}   // owner 2026-12-13: Quartz is the bathroom's big tile (switched once)
   try { const v = localStorage.getItem("flat60-bigtile"); if (v && BIGTILES[v]) bs.value = v; } catch (e) {}
   BIGKEY = "bigtile_" + bs.value;
   bs.onchange = () => { BIGKEY = "bigtile_" + bs.value; try { localStorage.setItem("flat60-bigtile", bs.value); } catch (e) {} build(); }; }
@@ -2737,7 +2767,7 @@ const PRESETS = {
   // from the owner's refs (2026-11-30), kept by the owner
   teal:    { wood: "espresso", floortile: "slate", greentile: "tealsq", bigtile: "concrete", bathside: "brown", tilelayout: "vanity",
              fixtures: "brass", mirror: "roundwood", woodflute: "flat", basinstyle: "integrated" },
-  dark:    { wood: "caramel", floortile: "taupe", greentile: "moss", bigtile: "taupe", bathside: "black", tilelayout: "none",
+  dark:    { wood: "caramel", floortile: "taupe", greentile: "moss", bigtile: "quartz", bathside: "black", tilelayout: "none",
              fixtures: "bronze", mirror: "backlit", woodflute: "fluted", basinstyle: "integrated" },   // full-width carved top (owner, 2026-12-01)
 };
 document.getElementById("preset").onchange = e => {
