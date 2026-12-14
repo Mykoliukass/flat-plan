@@ -1101,6 +1101,8 @@ function tmat(key, w, h) {
   const o = { map: tile(T.t), roughness: M.roughness ?? 0.8, metalness: 0 };
   if (M.tint) o.color = lin(M.tint);                                   // darken a texture that the room light washes out
   if (M.mul) o.color = new THREE.Color(...M.mul);                      // per-channel multiplier (may brighten / cool a texture under warm light)
+  if (key.startsWith("wood_caramel") && typeof BIGKEY !== "undefined" && BIGKEY === "bigtile_camelot")   // owner 2026-12-14: with Camelot Grey, caramel oak 15 % darker
+    o.color = (o.color || new THREE.Color(1, 1, 1)).clone().multiplyScalar(0.85);
   if (M.normal) { o.normalMap = tile(TEX[M.normal].t); o.normalScale = new THREE.Vector2(M.normalScale, M.normalScale); }
   if (M.rough) o.roughnessMap = tile(TEX[M.rough].t);                // per-tile gloss (zellige)
   return M.physical ? new THREE.MeshPhysicalMaterial(Object.assign(o, { clearcoat: M.clearcoat, clearcoatRoughness: M.clearcoatRoughness }))
