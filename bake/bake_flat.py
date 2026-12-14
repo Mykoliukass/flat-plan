@@ -176,8 +176,9 @@ if rail:
     rx0, rx1 = min(v.x for v in los), max(v.x for v in his)
     ry_front = min(v.y for v in los)                                    # room side of the rail (Blender y smaller)
     cream = new_mat("x_towel_cream", (0.80, 0.76, 0.68), 0.95)
-    rbox("towel_front", Vector((rx0 + 0.05, ry_front - 0.035, 0.78)), Vector((rx1 - 0.05, ry_front - 0.012, 1.31)), 0.010, 4, cream)
-    rbox("towel_fold", Vector((rx0 + 0.05, ry_front - 0.035, 1.29)), Vector((rx1 - 0.05, ry_front + 0.06, 1.335)), 0.016, 4, cream)
+    rz1 = max(v.z for v in his)                                         # towel hangs from the rail's top bar area (follows the rail height)
+    rbox("towel_front", Vector((rx0 + 0.05, ry_front - 0.035, rz1 - 0.72)), Vector((rx1 - 0.05, ry_front - 0.012, rz1 - 0.19)), 0.010, 4, cream)
+    rbox("towel_fold", Vector((rx0 + 0.05, ry_front - 0.035, rz1 - 0.21)), Vector((rx1 - 0.05, ry_front + 0.06, rz1 - 0.165)), 0.016, 4, cream)
 if top:
     amber = new_mat("x_amber_glass", (0.32, 0.10, 0.02), 0.12)
     black = new_mat("x_pump_black", (0.02, 0.02, 0.02), 0.4)

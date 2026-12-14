@@ -134,7 +134,7 @@ window.PLAN = {
         // Vanity, towel rail between vanity and bath
         { k:"basin",  x:3.87, y:5.59, w:0.90, h:0.48, label:"vanity 0.90 (floor-standing, 2 drawers)" },
         { k:"mirror", x:3.87, y:5.59, w:0.90, h:0.03, z0:1.18, z1:2.18, label:"pebble mirror ~80 cm, stone-grey frame" },
-        { k:"towel",  x:4.98, y:5.59, w:0.50, h:0.08, z0:0.30, z1:1.50, label:"heated towel rail" },
+        { k:"towel",  x:4.98, y:5.59, w:0.50, h:0.08, z0:0.80, z1:2.00, label:"heated towel rail" },   // owner 2026-12-14: starts 80 cm above the floor
       ],
       "A — walk-in shower": [
         { k:"box",    x:4.90, y:7.33, w:0.54, h:0.20, label:"WC frame boxing" },
