@@ -59,6 +59,7 @@
   <label>Small tiles <select autocomplete="off" id="greentile"></select></label>
   <label>Bath side <select autocomplete="off" id="bathside"></select></label>
   <label>Big tiles <select autocomplete="off" id="bigtile"></select></label>
+  <label>Behind vanity <select autocomplete="off" id="vanback"><option value="wood">Wood slats above the top</option><option value="green">Green gloss tiles, floor → ceiling (Dwell Emerald, real photo)</option></select></label>
   <a href="plan.html" style="margin-left:auto">2D plan</a> <a href="sketch.html">✏️ Sketch</a> <a href="blocks.html">📦 Blocks</a> <a href="links.html">🔗 Links</a>
   <button id="hidetools" title="Fold all menus into a single Tools button">✕ Hide tools</button>
 </header>
@@ -543,6 +544,16 @@ BIGTILES.camelot = { name: "KAI Camelot Grey 60×60, light grey (Mokivezi, real 
     g.strokeStyle = BIGTILES.camelot.grout; g.lineWidth = 2;
     for (let i = 0; i <= N; i++) { g.beginPath(); g.moveTo(i * TP, 0); g.lineTo(i * TP, PX); g.stroke(); g.beginPath(); g.moveTo(0, i * TP); g.lineTo(PX, i * TP); g.stroke(); }
     t.needsUpdate = true; if (typeof S !== "undefined" && S && world.children.length) build(); }); }
+// owner 2026-12-14 (option, default stays wood slats): dark green gloss handmade-look tiles 6 × 24, laid upright, behind the vanity + mirror
+// (ref. photo with the green tiled wall). Texture = the shop's flat photo of 6 × 2 real tiles (tex/dwell_emerald.jpg) → 0.36 × 0.48 m
+{ const cv = document.createElement("canvas"); cv.width = 768; cv.height = 1024; const g = cv.getContext("2d");
+  g.fillStyle = "#2f4a3c"; g.fillRect(0, 0, 768, 1024);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.encoding = THREE.sRGBEncoding;
+  TEX.green_dwell = { u: 0.36, v: 0.48, t };
+  MATP_EXTRA.green_dwell = { roughness: 0.12, mul: [0.95, 1.05, 1.1] };
+  const im = new Image(); im.onload = () => { g.drawImage(im, 276, 86, 1046, 1430, 0, 0, 768, 1024); t.needsUpdate = true;
+    if (typeof S !== "undefined" && S && world.children.length) build(); }; im.src = "tex/dwell_emerald.jpg"; }
+let VANBACK = "wood";
 let BIGKEY = "bigtile_lavender";
 // Small vertical tile colourways (comments #5–#7: lighter, muted, variegated greens)
 const GREENS = {
@@ -1396,8 +1407,13 @@ function bathroomFinishes(WH) {
   const A = N ? vx1 : 3.85;       // owner 2026-12-14: full tiles start at the cabinet side (vanity / slat edge) and run unbroken to the bath corner, only that one is cut
   if (N) {        // owner 2026-12-13: wood slats only as wide as the vanity, from its stone top (88 cm) up; big tiles around and below
     const VT = 0.88;
+    if (VANBACK === "green") {                                       // option: green gloss tiles behind vanity + mirror, floor → ceiling (same 2 panels: bake order)
+      panel(3.85, 5.59 + o, vx1, 5.59 + o, 0, VT, "green_dwell", "green gloss tiles 6×24 — Dwell Emerald (real photo)");
+      panel(3.85, 5.59 + o, vx1, 5.59 + o, VT, WH, "green_dwell", "green gloss tiles 6×24 — Dwell Emerald (real photo)");
+    } else {
     bigWall(3.85, 5.59 + o, vx1, 5.59 + o, 0, VT);                  // behind the vanity
     walnutWall(3.85, 5.59 + o, vx1, 5.59 + o, VT, WH);              // slats: vanity width, sink top → ceiling
+    }
     bigWall(vx1, 5.59 + o, 5.69, 5.59 + o, 0, WH);                  // towel-rail part of the wall: first full tile at the cabinet side
   } else {
   (LB ? tileWall : vanity)(3.85, 5.59 + o, 5.69, 5.59 + o, 0, BAND);                // bedroom wall: vanity + towel rail part
@@ -2984,6 +3000,10 @@ document.getElementById("lighting").onchange = e => {
   try { const v = localStorage.getItem("flat60-tilelayout"); if (v) tl.value = v; } catch (e) {}
   sync();
   tl.onchange = () => { sync(); try { localStorage.setItem("flat60-tilelayout", tl.value); } catch (e) {} build(); }; }
+{ const vb = document.getElementById("vanback");
+  try { const v = localStorage.getItem("flat60-vanback"); if (v) vb.value = v; } catch (e) {}
+  VANBACK = vb.value;
+  vb.onchange = () => { VANBACK = vb.value; try { localStorage.setItem("flat60-vanback", vb.value); } catch (e) {} build(); }; }
 { const bs = document.getElementById("bigtile");
   Object.entries(BIGTILES).forEach(([k, c]) => { const o = document.createElement("option"); o.value = k; o.textContent = c.name; bs.appendChild(o); });
   // One-time big-tile switches (Quartz 2026-12-13, Camelot 2026-12-14) only for browsers that already keep their own look;
