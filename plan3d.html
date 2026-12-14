@@ -544,6 +544,23 @@ BIGTILES.camelot = { name: "KAI Camelot Grey 60×60, light grey (Mokivezi, real 
     g.strokeStyle = BIGTILES.camelot.grout; g.lineWidth = 2;
     for (let i = 0; i <= N; i++) { g.beginPath(); g.moveTo(i * TP, 0); g.lineTo(i * TP, PX); g.stroke(); g.beginPath(); g.moveTo(0, i * TP); g.lineTo(PX, i * TP); g.stroke(); }
     t.needsUpdate = true; if (typeof S !== "undefined" && S && world.children.length) build(); }); }
+// owner 2026-12-14 (option): Ascot Stone Valley Sabbia 60 × 60 (Dimora; faces from Trendfliesen 02SV620RS), sandy beige stone, matt.
+// Six real tile faces (tex/stonevalley_1…6.jpg, 1024 px) laid 3 × 3 per texture (1.8 m), some mirrored / turned 180°, no neighbour repeats.
+BIGTILES.stonevalley = { name: "Ascot Stone Valley Sabbia 60×60, sandy beige (Dimora, real photo)", base: "#bfae98", grout: "#cfc6b8", rough: 0.75 };
+{ const TP = 512, N = 3, PX = TP * N, cv = document.createElement("canvas"); cv.width = cv.height = PX; const g = cv.getContext("2d");
+  g.fillStyle = BIGTILES.stonevalley.base; g.fillRect(0, 0, PX, PX);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.encoding = THREE.sRGBEncoding;
+  TEX.bigtile_stonevalley = { u: 1.8, v: 1.8, t };
+  MATP_EXTRA.bigtile_stonevalley = { roughness: 0.75, normal: "bigtileN3", normalScale: 1, mul: [0.95, 0.97, 1.03] };   // the warm bake would push it orange
+  const LAY = [[1,0,1,1],[4,0,1,1],[6,2,1,1], [3,0,-1,1],[5,0,1,1],[2,0,1,1], [6,0,-1,1],[1,2,1,1],[4,0,-1,1]];   // [face, quarter turns, mirror x, flip y]
+  const imgs = [1, 2, 3, 4, 5, 6].map(i => { const im = new Image(); im.src = `tex/stonevalley_${i}.jpg`; return im; });
+  Promise.all(imgs.map(im => new Promise(r => { if (im.complete) r(); else { im.onload = r; im.onerror = r; } }))).then(() => {
+    LAY.forEach(([f, q, mx, my], k) => { const x0 = (k % N) * TP, y0 = Math.floor(k / N) * TP, im = imgs[f - 1]; if (!im.naturalWidth) return;
+      g.save(); g.translate(x0 + TP / 2, y0 + TP / 2); g.rotate(q * Math.PI / 2); g.scale(mx, my);
+      g.drawImage(im, 6, 6, im.naturalWidth - 12, im.naturalHeight - 12, -TP / 2, -TP / 2, TP, TP); g.restore(); });
+    g.strokeStyle = BIGTILES.stonevalley.grout; g.lineWidth = 2;
+    for (let i = 0; i <= N; i++) { g.beginPath(); g.moveTo(i * TP, 0); g.lineTo(i * TP, PX); g.stroke(); g.beginPath(); g.moveTo(0, i * TP); g.lineTo(PX, i * TP); g.stroke(); }
+    t.needsUpdate = true; if (typeof S !== "undefined" && S && world.children.length) build(); }); }
 // owner 2026-12-14 (option, default stays wood slats): dark green gloss handmade-look tiles 6 × 24, laid upright, behind the vanity + mirror
 // (ref. photo with the green tiled wall). Texture = the shop's flat photo of 6 × 2 real tiles (tex/dwell_emerald.jpg) → 0.36 × 0.48 m
 { const cv = document.createElement("canvas"); cv.width = 768; cv.height = 1024; const g = cv.getContext("2d");
@@ -844,6 +861,7 @@ MATP_EXTRA.floor_emerald = { physical: true, roughness: 0.2, clearcoat: 1, clear
   FLOORS.camelot = "KAI Camelot Grey 60×60, light grey (Mokivezi, real photo)"; FLOORS.quartz = "Cicogres Quartz grey 60×120 (Senukai, real photo)";
   TEX.floor_camelot = TEX.bigtile_camelot; TEX.floor_quartz = TEX.bigtile_quartz;
   MATP_EXTRA.floor_camelot = MATP_EXTRA.bigtile_camelot; MATP_EXTRA.floor_quartz = MATP_EXTRA.bigtile_quartz;
+  FLOORS.stonevalley = BIGTILES.stonevalley.name; TEX.floor_stonevalley = TEX.bigtile_stonevalley; MATP_EXTRA.floor_stonevalley = MATP_EXTRA.bigtile_stonevalley;
   // owner 2026-12-14: default bathroom floor = Stargres Slate 60 × 60, anthracite (Senukai), the real tile: the shop's two tile-face
   // photos (tex/stargres_1…2.jpg) laid 3 × 3 per texture, all upright, mirrored / flipped so neighbours differ; grout at the edges
   FLOORS.stargres = "Stargres Slate 60×60, anthracite (Senukai, real photo)";
