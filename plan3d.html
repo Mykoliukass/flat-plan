@@ -828,6 +828,10 @@ MATP_EXTRA.floor_emerald = { physical: true, roughness: 0.2, clearcoat: 1, clear
   FLOORS.taupe = "Warm grey stone 120×60 (dark ref.)"; FLOORS.slate = "Dark slate 120×60 (teal ref.)";
   TEX.floor_taupe = { u: 1.2, v: 0.6, t: TEX.bigtile_taupe.t }; TEX.floor_slate = { u: 1.2, v: 0.6, t: TEX.bigtile_slate.t };
   MATP_EXTRA.floor_taupe = { roughness: 0.6, normal: "bigtileN", normalScale: 1 }; MATP_EXTRA.floor_slate = { roughness: 0.55, normal: "bigtileN", normalScale: 1 };
+  // owner 2026-12-14: the two real-photo big tiles as bathroom floors too (same textures as the walls, they fill in when the photos load)
+  FLOORS.camelot = "KAI Camelot Grey 60×60, light grey (Mokivezi, real photo)"; FLOORS.quartz = "Cicogres Quartz grey 60×120 (Senukai, real photo)";
+  TEX.floor_camelot = TEX.bigtile_camelot; TEX.floor_quartz = TEX.bigtile_quartz;
+  MATP_EXTRA.floor_camelot = MATP_EXTRA.bigtile_camelot; MATP_EXTRA.floor_quartz = MATP_EXTRA.bigtile_quartz;
   seed = keep; }
 // Fluted wood ("Wood surface → Fluted slats", dark ref.): the same wood with ~3 cm slats, dark grooves + a rib normal map.
 // horiz = slats running across (kitchen bar block). Textures are made on first use.
