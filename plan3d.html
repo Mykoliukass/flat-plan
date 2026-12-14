@@ -43,7 +43,7 @@
   <label>Bathroom <select autocomplete="off" id="bath"></select></label>
   <label>Ceiling <input autocomplete="off" id="ceil" type="number" step="0.05" min="2.4" max="3.2" value="2.70" style="width:60px" title="Z1–Z4 (provisional)"> m</label>
   <label>Finish <select autocomplete="off" id="finish"><option value="style">Styled (tiles + wood + brass)</option><option value="plain">Plain (layout only)</option></select></label>
-  <label>Green walls <select autocomplete="off" id="tilelayout"><option value="bath">Around the bath (previous)</option><option value="vanity">Vanity + door walls, light bath walls (moss)</option><option value="none">No small tiles: big tiles + wood slats behind the mirror</option></select></label>
+  <label>Green walls <select autocomplete="off" id="tilelayout"><option value="bath">Around the bath (previous)</option><option value="vanity">Vanity + door walls, light bath walls (moss)</option><option value="none">No small tiles: big tiles + wood slats behind the mirror</option><option value="greenbath">Green gloss on bath long wall + toilet wall, big tiles at the sink</option></select></label>
   <label>Wood <select autocomplete="off" id="wood"></select></label>
   <label>Wood surface <select autocomplete="off" id="woodflute"><option value="flat">Flat boards</option><option value="fluted">Fluted slats (grooves)</option></select></label>
   <label>Fixtures <select autocomplete="off" id="fixtures"><option value="brass">Brass + white ceramic</option><option value="black">Matte black (WC, basin, taps, shower, rail)</option><option value="bronze">Bronze plumbing (taps, shower), black WC, rail + handles</option></select></label>
@@ -66,7 +66,7 @@
 <details id="tools" open>
   <summary>Tools</summary>
   <div class="grp"><span class="cap">Look</span>
-    <select autocomplete="off" id="preset" title="Preset"><option value="">— custom —</option><option value="dark">Dark: warm-grey stone, fluted wood, bronze + black WC (default)</option><option value="moss">Moss fluted + dark wood + terrazzo</option><option value="teal">Teal zellige + reclaimed wood</option><option value="current">Bottle green + walnut (previous)</option></select>
+    <select autocomplete="off" id="preset" title="Preset"><option value="">— custom —</option><option value="dark">Dark: warm-grey stone, fluted wood, bronze + black WC (default)</option><option value="moss">Moss fluted + dark wood + terrazzo</option><option value="teal">Teal zellige + reclaimed wood</option><option value="current">Bottle green + walnut (previous)</option><option value="greenbath">Green gloss bath walls + fumed oak, Camelot + slate floor</option></select>
     <button id="reset" title="Forget the menu choices saved in this browser and start again from the default look">↺ Reset to default</button>
   </div>
   <div class="grp"><span class="cap">Furniture &amp; kitchen</span>
@@ -551,7 +551,8 @@ BIGTILES.camelot = { name: "KAI Camelot Grey 60×60, light grey (Mokivezi, real 
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.encoding = THREE.sRGBEncoding;
   TEX.green_dwell = { u: 0.36, v: 0.48, t };
   MATP_EXTRA.green_dwell = { roughness: 0.12, mul: [0.95, 1.05, 1.1] };
-  const im = new Image(); im.onload = () => { g.drawImage(im, 276, 86, 1046, 1430, 0, 0, 768, 1024); t.needsUpdate = true;
+  const im = new Image(); im.onload = () => { g.filter = "contrast(0.72) brightness(0.9) saturate(1.1)";   // soften the photo's studio highlights (they repeat over a whole wall)
+    g.drawImage(im, 276, 86, 1046, 1430, 0, 0, 768, 1024); g.filter = "none"; t.needsUpdate = true;
     if (typeof S !== "undefined" && S && world.children.length) build(); }; im.src = "tex/dwell_emerald.jpg"; }
 let VANBACK = "wood";
 let BIGKEY = "bigtile_lavender";
@@ -937,6 +938,17 @@ const FLOOR_HIDE = ["hlight", "vers_l", "vers_d", "diamond_r"];
 const OAK = new Image(); let OAK_OK = false, FF_CACHE = {};
 OAK.onload = () => { OAK_OK = true; FF_CACHE = {}; if (typeof S !== "undefined" && S && world.children.length) build(); };
 OAK.src = "tex/oak_grain.jpg";
+// owner 2026-12-14 (ref. photo: dark vanity with straight grain): fumed oak, dark cool brown. Cut from the same
+// photo-scanned oak veneer (tex/oak_grain.jpg, 2048 px ≈ 1 m, grain along y), multiplied with a smoked tint; procedural grain until it loads
+WOODS.fumed = { name: "Fumed oak, dark straight grain (ref. photo)", base: "#46372d", bandL: "104,84,70", bandD: "40,31,25", line: "30,23,18",
+                 lineL: "120,98,82", pore: "24,18,14", arches: 3, amp: 4 };
+{ const cv = document.createElement("canvas"); cv.width = cv.height = 2048; const g = cv.getContext("2d");
+  g.drawImage(woodTex(WOODS.fumed).t.image, 0, 0, 2048, 2048);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.encoding = THREE.sRGBEncoding;
+  TEX.wood_fumed = { u: 1, v: 1, t }; MATP_EXTRA.wood_fumed = { roughness: 0.55 };
+  OAK.addEventListener("load", () => { g.globalCompositeOperation = "source-over"; g.drawImage(OAK, 0, 0, 2048, 2048);
+    g.globalCompositeOperation = "multiply"; g.fillStyle = "rgb(104,84,70)"; g.fillRect(0, 0, 2048, 2048);
+    g.globalCompositeOperation = "source-over"; t.needsUpdate = true; Object.keys(TEX).filter(k => k.startsWith("wood_fumed_")).forEach(k => delete TEX[k]); }); }
 // floors with the maker's own swatch (c.photoSrc): load it, turn it straight (planks at 45° → axis-aligned) once, then rebuild
 Object.values(FLATFLOORS).filter(c => c.photoSrc).forEach(c => { const im = new Image();
   im.onload = () => { const SZ = 1810, rc = document.createElement("canvas"); rc.width = rc.height = SZ; const g = rc.getContext("2d");
@@ -1135,6 +1147,8 @@ function tmat(key, w, h) {
   if (M.mul) o.color = new THREE.Color(...M.mul);                      // per-channel multiplier (may brighten / cool a texture under warm light)
   if (key.startsWith("wood_caramel") && typeof BIGKEY !== "undefined" && BIGKEY === "bigtile_camelot")   // owner 2026-12-14: with Camelot Grey, caramel oak 15 % darker
     o.color = (o.color || new THREE.Color(1, 1, 1)).clone().multiplyScalar(0.85);
+  if (key.startsWith("wood_") && !key.startsWith("wood_fumed") && typeof GREENLAYOUT !== "undefined" && GREENLAYOUT === "greenbath")   // green-bath layout: wood darker with the green walls (20 % then 20 % more = × 0.64)
+    o.color = (o.color || new THREE.Color(1, 1, 1)).clone().multiplyScalar(0.64);
   if (M.normal) { o.normalMap = tile(TEX[M.normal].t); o.normalScale = new THREE.Vector2(M.normalScale, M.normalScale); }
   if (M.rough) o.roughnessMap = tile(TEX[M.rough].t);                // per-tile gloss (zellige)
   return M.physical ? new THREE.MeshPhysicalMaterial(Object.assign(o, { clearcoat: M.clearcoat, clearcoatRoughness: M.clearcoatRoughness }))
@@ -1371,13 +1385,14 @@ const brass     = () => new THREE.MeshStandardMaterial({color: lin(0xc9a465), me
 const ceramic   = () => new THREE.MeshPhysicalMaterial({color: lin(0xf7f5f0), roughness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.06});
 const mirrorMat = () => new THREE.MeshStandardMaterial({color: lin(0xeef1f2), metalness: 1, roughness: 0.03});
 // vertical finish panel along a plan line (x1,y1)→(x2,y2) from height z0 to z1
-function panel(x1, y1, x2, y2, z0, z1, key, label, uo = 0) {
+function panel(x1, y1, x2, y2, z0, z1, key, label, uo = 0, vo = 0) {
   if (z1 <= z0) return;
   const L = Math.hypot(x2 - x1, y2 - y1), g = new THREE.PlaneGeometry(L, z1 - z0);
   const m = tmat(key, L, z1 - z0); m.side = THREE.DoubleSide;
   // uo = how far along the wall this piece starts from the wall's first full tile (owner 2026-12-14: the vanity wall starts
   // with full tiles at the cabinet corner, carries on unbroken across the pieces, and only the corner tile is cut)
   if (uo && TEX[key]) [m.map, m.normalMap, m.roughnessMap].forEach(t => { if (t) t.offset.x = (uo / TEX[key].u) % 1; });
+  if (vo && TEX[key]) [m.map, m.normalMap, m.roughnessMap].forEach(t => { if (t) t.offset.y = (vo / TEX[key].v) % 1; });   // rows carry on above a split
   const p = new THREE.Mesh(g, m);
   p.rotation.y = -Math.atan2(y2 - y1, x2 - x1);
   p.position.set((x1 + x2) / 2, (z0 + z1) / 2, (y1 + y2) / 2); world.add(p);
@@ -1386,7 +1401,7 @@ function panel(x1, y1, x2, y2, z0, z1, key, label, uo = 0) {
 }
 // wall finish helpers
 const tileWall   = (x1, y1, x2, y2, z0, z1, uo) => panel(x1, y1, x2, y2, z0, z1, GREENKEY, "small tiles " + (GREENS[GREENKEY.slice(5)].size || "gloss 7.5×30") + " — " + GREENS[GREENKEY.slice(5)].name, uo);
-const bigWall    = (x1, y1, x2, y2, z0, z1, uo) => panel(x1, y1, x2, y2, z0, z1, BIGKEY, "large stone-look tiles — " + BIGTILES[BIGKEY.slice(8)].name, uo);
+const bigWall    = (x1, y1, x2, y2, z0, z1, uo, vo) => panel(x1, y1, x2, y2, z0, z1, BIGKEY, "large stone-look tiles — " + BIGTILES[BIGKEY.slice(8)].name, uo, vo);
 const walnutWall = (x1, y1, x2, y2, z0, z1) => panel(x1, y1, x2, y2, z0, z1, WOODFLUTE === "fluted" ? fluteKey(WOODKEY) : WOODKEY,
                                                       (WOODFLUTE === "fluted" ? "fluted wood slats — " : "wood wall panelling — ") + WOODS[WOODKEY.slice(5)].name);
 // Bathroom finishes (owner, 2026-11-22, round 2):
@@ -1395,7 +1410,10 @@ const walnutWall = (x1, y1, x2, y2, z0, z1) => panel(x1, y1, x2, y2, z0, z1, WOO
 //  - walnut on the toilet wall, floor to ceiling
 //  - large beige stone tiles everywhere else (above the green band and on all other walls)
 function bathroomFinishes(WH) {
-  const o = 0.004, BAND = 1.20, V = GREENLAYOUT === "vanity", N = GREENLAYOUT === "none";
+  const o = 0.004, BAND = 1.20, V = GREENLAYOUT === "vanity", G = GREENLAYOUT === "greenbath", N = GREENLAYOUT === "none" || G;
+  // owner 2026-12-14 ("Green bath" preset): G = Dwell Emerald green gloss floor → ceiling on the bath's long wall and the toilet wall (bath end + strip;
+  // the wood WC panel stays), the vanity wall all big tiles (no slats). Same panel list as "No small tiles" (bake order).
+  const green = (x1, y1, x2, y2, z0, z1, uo, vo) => panel(x1, y1, x2, y2, z0, z1, "green_dwell", "green gloss tiles 6×24 — Dwell Emerald (real photo)", uo, vo);
   // "Green walls → Vanity + door walls" (moss ref., 2026-11-27): small tiles floor to ceiling on the vanity wall and
   // the door wall, all bath walls in the light big tiles. The panel list stays the same (Blender bake order).
   // "Green walls → No small tiles" (dark ref., 2026-11-30): big tiles everywhere, wood slats on the wall behind the mirror
@@ -1404,17 +1422,20 @@ function bathroomFinishes(WH) {
   // carry on around the rest of the room up to the 1.20 m band line (= 4 rows of 7.5×30, vanity top 0.88 + ~1 tile)
   const LB = !V && !N && LOWBAND;
   const vb = (P.layouts.bathroom[document.getElementById("bath").value] || []).find(i => i.k === "basin"), vx1 = vb ? vb.x + vb.w + 0.005 : 4.775;
-  const A = N ? vx1 : 3.85;       // owner 2026-12-14: full tiles start at the cabinet side (vanity / slat edge) and run unbroken to the bath corner, only that one is cut
+  const A = N && !G ? vx1 : 3.85;       // owner 2026-12-14: full tiles start at the cabinet side (vanity / slat edge) and run unbroken to the bath corner, only that one is cut
   if (N) {        // owner 2026-12-13: wood slats only as wide as the vanity, from its stone top (88 cm) up; big tiles around and below
     const VT = 0.88;
-    if (VANBACK === "green") {                                       // option: green gloss tiles behind vanity + mirror, floor → ceiling (same 2 panels: bake order)
+    if (G) {                                                          // green bath: all big tiles behind the vanity, rows carry on across the pieces
+      bigWall(3.85, 5.59 + o, vx1, 5.59 + o, 0, VT);
+      bigWall(3.85, 5.59 + o, vx1, 5.59 + o, VT, WH, 0, VT);
+    } else if (VANBACK === "green") {                                       // option: green gloss tiles behind vanity + mirror, floor → ceiling (same 2 panels: bake order)
       panel(3.85, 5.59 + o, vx1, 5.59 + o, 0, VT, "green_dwell", "green gloss tiles 6×24 — Dwell Emerald (real photo)");
       panel(3.85, 5.59 + o, vx1, 5.59 + o, VT, WH, "green_dwell", "green gloss tiles 6×24 — Dwell Emerald (real photo)");
     } else {
     bigWall(3.85, 5.59 + o, vx1, 5.59 + o, 0, VT);                  // behind the vanity
     walnutWall(3.85, 5.59 + o, vx1, 5.59 + o, VT, WH);              // slats: vanity width, sink top → ceiling
     }
-    bigWall(vx1, 5.59 + o, 5.69, 5.59 + o, 0, WH);                  // towel-rail part of the wall: first full tile at the cabinet side
+    bigWall(vx1, 5.59 + o, 5.69, 5.59 + o, 0, WH, G ? vx1 - 3.85 : 0);   // towel-rail part of the wall: first full tile at the cabinet side
   } else {
   (LB ? tileWall : vanity)(3.85, 5.59 + o, 5.69, 5.59 + o, 0, BAND);                // bedroom wall: vanity + towel rail part
   vanity(3.85, 5.59 + o, 5.69, 5.59 + o, BAND, WH);
@@ -1422,12 +1443,18 @@ function bathroomFinishes(WH) {
   bath(HEADTILES || LB ? tileWall : bigWall)(5.69, 5.59 + o, 6.49, 5.59 + o, 0, BAND, 5.69 - A);          // bath head end (comment #9): ends at the bath edge
   bath(HEADTILES && TILEFULL ? tileWall : bigWall)(5.69, 5.59 + o, 6.49, 5.59 + o, BAND, WH, 5.69 - A);   // (same wall: tiles carry on, cut only in the corner)
   const upper = bath(TILEFULL ? tileWall : bigWall);               // "Small tiles height": band or up to the ceiling
+  if (G) {
+    green(6.49 - o, 5.59, 6.49 - o, 7.395, 0, BAND); green(6.49 - o, 5.59, 6.49 - o, 7.395, BAND, WH, 0, BAND);   // bath long wall
+    green(5.69, 7.395 - o, 6.49, 7.395 - o, 0, BAND); green(5.69, 7.395 - o, 6.49, 7.395 - o, BAND, WH, 0, BAND);   // toilet wall: bath end
+    green(5.42, 7.395 - o, 5.69, 7.395 - o, 0, BAND, 0.09); green(5.42, 7.395 - o, 5.69, 7.395 - o, BAND, WH, 0.09, BAND);   // + strip
+  } else {
   bath(tileWall)(6.49 - o, 5.59, 6.49 - o, 7.395, 0, BAND);       // outer wall behind the bath ("middle")
   upper(6.49 - o, 5.59, 6.49 - o, 7.395, BAND, WH);
   bath(ENDTILES || LB ? tileWall : bigWall)(5.69, 7.395 - o, 6.49, 7.395 - o, 0, BAND);      // bath end, shower side ("right")
   (ENDTILES ? upper : bigWall)(5.69, 7.395 - o, 6.49, 7.395 - o, BAND, WH);           // "Shower end wall" menu (2026-11-28)
   bath(STRIP === "big" && !LB ? bigWall : tileWall)(5.42, 7.395 - o, 5.69, 7.395 - o, 0, BAND);  // strip by the wood wall (comment #10)
   bath(STRIP === "full" ? tileWall : bigWall)(5.42, 7.395 - o, 5.69, 7.395 - o, BAND, WH);
+  }
   walnutWall(4.87, 7.395 - o, 5.42, 7.395 - o, 0, 1.20);          // toilet wall: wood up to the frame top; the cabinet above is wood too
   bigWall(3.85, 7.88 - o, 4.47, 7.88 - o, 0, WH);                 // corridor wall behind the laundry bay
   vanity(3.85 + o, 5.59, 3.85 + o, 6.18, 0, WH);                  // west wall, either side of the doorway
@@ -2996,7 +3023,7 @@ document.getElementById("lighting").onchange = e => {
 { const tl = document.getElementById("tilelayout");
   const sync = () => { GREENLAYOUT = tl.value;
     ["tileheight", "headtiles", "endtiles", "striptiles", "lowband"].forEach(id => document.getElementById(id).disabled = GREENLAYOUT !== "bath");
-    document.getElementById("greentile").disabled = GREENLAYOUT === "none"; };
+    document.getElementById("greentile").disabled = GREENLAYOUT === "none" || GREENLAYOUT === "greenbath"; };
   try { const v = localStorage.getItem("flat60-tilelayout"); if (v) tl.value = v; } catch (e) {}
   sync();
   tl.onchange = () => { sync(); try { localStorage.setItem("flat60-tilelayout", tl.value); } catch (e) {} build(); }; }
@@ -3043,6 +3070,9 @@ const PRESETS = {
              fixtures: "brass", mirror: "roundwood", woodflute: "flat", basinstyle: "integrated" },
   dark:    { wood: "caramel", floortile: "stargres", greentile: "moss", bigtile: "camelot", bathside: "black", tilelayout: "none",
              fixtures: "bronze", mirror: "backlit", woodflute: "fluted", basinstyle: "integrated" },   // full-width carved top (owner, 2026-12-01)
+  // owner 2026-12-14: green gloss (Dwell Emerald) on the bath's long wall + toilet wall, Camelot big tiles behind the sink, fumed oak
+  greenbath: { wood: "fumed", floortile: "stargres", greentile: "moss", bigtile: "camelot", bathside: "black", tilelayout: "greenbath",
+             fixtures: "bronze", mirror: "backlit", woodflute: "fluted", basinstyle: "integrated" },
 };
 document.getElementById("preset").onchange = e => {
   const pr = PRESETS[e.target.value]; if (!pr) return;
