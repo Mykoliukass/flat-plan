@@ -832,6 +832,23 @@ MATP_EXTRA.floor_emerald = { physical: true, roughness: 0.2, clearcoat: 1, clear
   FLOORS.camelot = "KAI Camelot Grey 60×60, light grey (Mokivezi, real photo)"; FLOORS.quartz = "Cicogres Quartz grey 60×120 (Senukai, real photo)";
   TEX.floor_camelot = TEX.bigtile_camelot; TEX.floor_quartz = TEX.bigtile_quartz;
   MATP_EXTRA.floor_camelot = MATP_EXTRA.bigtile_camelot; MATP_EXTRA.floor_quartz = MATP_EXTRA.bigtile_quartz;
+  // owner 2026-12-14: default bathroom floor = Stargres Slate 60 × 60, anthracite (Senukai), the real tile: the shop's two tile-face
+  // photos (tex/stargres_1…2.jpg) laid 3 × 3 per texture, all upright, mirrored / flipped so neighbours differ; grout at the edges
+  FLOORS.stargres = "Stargres Slate 60×60, anthracite (Senukai, real photo)";
+  { const TP = 512, N = 3, PX = TP * N, cv = document.createElement("canvas"); cv.width = cv.height = PX; const g = cv.getContext("2d");
+    g.fillStyle = "#3d3d3c"; g.fillRect(0, 0, PX, PX);
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.encoding = THREE.sRGBEncoding;
+    TEX.floor_stargres = { u: 1.8, v: 1.8, t };
+    MATP_EXTRA.floor_stargres = { roughness: 0.65, normal: "bigtileN3", normalScale: 1, mul: [1.0, 1.05, 1.16] };   // keeps it grey under the warm bake
+    const LAY = [[1,1,1],[2,1,1],[1,-1,1], [2,-1,-1],[1,1,-1],[2,-1,1], [1,-1,-1],[2,1,-1],[1,1,1]];   // [face, mirror x, flip y]
+    const imgs = [1, 2].map(i => { const im = new Image(); im.src = `tex/stargres_${i}.jpg`; return im; });
+    Promise.all(imgs.map(im => new Promise(r => { if (im.complete) r(); else { im.onload = r; im.onerror = r; } }))).then(() => {
+      LAY.forEach(([f, mx, my], k) => { const x0 = (k % N) * TP, y0 = Math.floor(k / N) * TP, im = imgs[f - 1]; if (!im.naturalWidth) return;
+        g.save(); g.translate(x0 + TP / 2, y0 + TP / 2); g.scale(mx, my);
+        g.drawImage(im, 8, 8, im.naturalWidth - 16, im.naturalHeight - 16, -TP / 2, -TP / 2, TP, TP); g.restore(); });
+      g.strokeStyle = "#555451"; g.lineWidth = 2;
+      for (let i = 0; i <= N; i++) { g.beginPath(); g.moveTo(i * TP, 0); g.lineTo(i * TP, PX); g.stroke(); g.beginPath(); g.moveTo(0, i * TP); g.lineTo(PX, i * TP); g.stroke(); }
+      t.needsUpdate = true; if (typeof S !== "undefined" && S && world.children.length) build(); }); }
   seed = keep; }
 // Fluted wood ("Wood surface → Fluted slats", dark ref.): the same wood with ~3 cm slats, dark grooves + a rib normal map.
 // horiz = slats running across (kitchen bar block). Textures are made on first use.
@@ -2920,8 +2937,8 @@ document.getElementById("lighting").onchange = e => {
 { const fs = document.getElementById("floortile");
   Object.entries(FLOORS).forEach(([k, n]) => { const o = document.createElement("option"); o.value = k; o.textContent = n; fs.appendChild(o); });
   try { const own = ["wood", "floor", "green", "bathside", "tilelayout"].some(k => localStorage.getItem("flat60-" + k));   // owner 2026-12-14: Camelot floor
-        if (own && localStorage.getItem("flat60-fcdef") !== "1") localStorage.setItem("flat60-floor", "camelot");          // (switched once for browsers with
-        localStorage.setItem("flat60-fcdef", "1"); } catch (e) {}                                                        //  their own look; others get the Dark preset)
+        if (own && localStorage.getItem("flat60-fsdef") !== "1") localStorage.setItem("flat60-floor", "stargres");         // owner 2026-12-14 later: Stargres Slate floor
+        localStorage.setItem("flat60-fcdef", "1"); localStorage.setItem("flat60-fsdef", "1"); } catch (e) {}             // (switched once for browsers with their own look; others get the Dark preset)
   try { const v = localStorage.getItem("flat60-floor"); if (v && FLOORS[v]) fs.value = v; } catch (e) {}
   const fk = v => v === "floor" ? "floor" : "floor_" + v;
   FLOORKEY = fk(fs.value);
@@ -3004,7 +3021,7 @@ const PRESETS = {
   // from the owner's refs (2026-11-30), kept by the owner
   teal:    { wood: "espresso", floortile: "slate", greentile: "tealsq", bigtile: "concrete", bathside: "brown", tilelayout: "vanity",
              fixtures: "brass", mirror: "roundwood", woodflute: "flat", basinstyle: "integrated" },
-  dark:    { wood: "caramel", floortile: "camelot", greentile: "moss", bigtile: "camelot", bathside: "black", tilelayout: "none",
+  dark:    { wood: "caramel", floortile: "stargres", greentile: "moss", bigtile: "camelot", bathside: "black", tilelayout: "none",
              fixtures: "bronze", mirror: "backlit", woodflute: "fluted", basinstyle: "integrated" },   // full-width carved top (owner, 2026-12-01)
 };
 document.getElementById("preset").onchange = e => {
