@@ -1339,10 +1339,13 @@ const brass     = () => new THREE.MeshStandardMaterial({color: lin(0xc9a465), me
 const ceramic   = () => new THREE.MeshPhysicalMaterial({color: lin(0xf7f5f0), roughness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.06});
 const mirrorMat = () => new THREE.MeshStandardMaterial({color: lin(0xeef1f2), metalness: 1, roughness: 0.03});
 // vertical finish panel along a plan line (x1,y1)→(x2,y2) from height z0 to z1
-function panel(x1, y1, x2, y2, z0, z1, key, label) {
+function panel(x1, y1, x2, y2, z0, z1, key, label, uo = 0) {
   if (z1 <= z0) return;
   const L = Math.hypot(x2 - x1, y2 - y1), g = new THREE.PlaneGeometry(L, z1 - z0);
   const m = tmat(key, L, z1 - z0); m.side = THREE.DoubleSide;
+  // uo = how far along the wall this piece starts from the wall's first full tile (owner 2026-12-14: the vanity wall starts
+  // with full tiles at the cabinet corner, carries on unbroken across the pieces, and only the corner tile is cut)
+  if (uo && TEX[key]) [m.map, m.normalMap, m.roughnessMap].forEach(t => { if (t) t.offset.x = (uo / TEX[key].u) % 1; });
   const p = new THREE.Mesh(g, m);
   p.rotation.y = -Math.atan2(y2 - y1, x2 - x1);
   p.position.set((x1 + x2) / 2, (z0 + z1) / 2, (y1 + y2) / 2); world.add(p);
@@ -1350,8 +1353,8 @@ function panel(x1, y1, x2, y2, z0, z1, key, label) {
   return p;
 }
 // wall finish helpers
-const tileWall   = (x1, y1, x2, y2, z0, z1) => panel(x1, y1, x2, y2, z0, z1, GREENKEY, "small tiles " + (GREENS[GREENKEY.slice(5)].size || "gloss 7.5×30") + " — " + GREENS[GREENKEY.slice(5)].name);
-const bigWall    = (x1, y1, x2, y2, z0, z1) => panel(x1, y1, x2, y2, z0, z1, BIGKEY, "large stone-look tiles 120×60 — " + BIGTILES[BIGKEY.slice(8)].name);
+const tileWall   = (x1, y1, x2, y2, z0, z1, uo) => panel(x1, y1, x2, y2, z0, z1, GREENKEY, "small tiles " + (GREENS[GREENKEY.slice(5)].size || "gloss 7.5×30") + " — " + GREENS[GREENKEY.slice(5)].name, uo);
+const bigWall    = (x1, y1, x2, y2, z0, z1, uo) => panel(x1, y1, x2, y2, z0, z1, BIGKEY, "large stone-look tiles — " + BIGTILES[BIGKEY.slice(8)].name, uo);
 const walnutWall = (x1, y1, x2, y2, z0, z1) => panel(x1, y1, x2, y2, z0, z1, WOODFLUTE === "fluted" ? fluteKey(WOODKEY) : WOODKEY,
                                                       (WOODFLUTE === "fluted" ? "fluted wood slats — " : "wood wall panelling — ") + WOODS[WOODKEY.slice(5)].name);
 // Bathroom finishes (owner, 2026-11-22, round 2):
@@ -1368,17 +1371,19 @@ function bathroomFinishes(WH) {
   // "Tiles around the room → Low band" (owner, 2026-11-28; only with Green walls → Around the bath): the small tiles
   // carry on around the rest of the room up to the 1.20 m band line (= 4 rows of 7.5×30, vanity top 0.88 + ~1 tile)
   const LB = !V && !N && LOWBAND;
+  const vb = (P.layouts.bathroom[document.getElementById("bath").value] || []).find(i => i.k === "basin"), vx1 = vb ? vb.x + vb.w + 0.005 : 4.775;
+  const A = N ? vx1 : 3.85;       // owner 2026-12-14: full tiles start at the cabinet side (vanity / slat edge) and run unbroken to the bath corner, only that one is cut
   if (N) {        // owner 2026-12-13: wood slats only as wide as the vanity, from its stone top (88 cm) up; big tiles around and below
-    const vb = (P.layouts.bathroom[document.getElementById("bath").value] || []).find(i => i.k === "basin"), vx1 = vb ? vb.x + vb.w + 0.005 : 4.775, VT = 0.88;
+    const VT = 0.88;
     bigWall(3.85, 5.59 + o, vx1, 5.59 + o, 0, VT);                  // behind the vanity
     walnutWall(3.85, 5.59 + o, vx1, 5.59 + o, VT, WH);              // slats: vanity width, sink top → ceiling
-    bigWall(vx1, 5.59 + o, 5.69, 5.59 + o, 0, WH);                  // towel-rail part of the wall
+    bigWall(vx1, 5.59 + o, 5.69, 5.59 + o, 0, WH);                  // towel-rail part of the wall: first full tile at the cabinet side
   } else {
   (LB ? tileWall : vanity)(3.85, 5.59 + o, 5.69, 5.59 + o, 0, BAND);                // bedroom wall: vanity + towel rail part
   vanity(3.85, 5.59 + o, 5.69, 5.59 + o, BAND, WH);
   }
-  bath(HEADTILES || LB ? tileWall : bigWall)(5.69, 5.59 + o, 6.49, 5.59 + o, 0, BAND);          // bath head end (comment #9): ends at the bath edge
-  bath(HEADTILES && TILEFULL ? tileWall : bigWall)(5.69, 5.59 + o, 6.49, 5.59 + o, BAND, WH);
+  bath(HEADTILES || LB ? tileWall : bigWall)(5.69, 5.59 + o, 6.49, 5.59 + o, 0, BAND, 5.69 - A);          // bath head end (comment #9): ends at the bath edge
+  bath(HEADTILES && TILEFULL ? tileWall : bigWall)(5.69, 5.59 + o, 6.49, 5.59 + o, BAND, WH, 5.69 - A);   // (same wall: tiles carry on, cut only in the corner)
   const upper = bath(TILEFULL ? tileWall : bigWall);               // "Small tiles height": band or up to the ceiling
   bath(tileWall)(6.49 - o, 5.59, 6.49 - o, 7.395, 0, BAND);       // outer wall behind the bath ("middle")
   upper(6.49 - o, 5.59, 6.49 - o, 7.395, BAND, WH);
